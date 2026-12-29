@@ -1,5 +1,23 @@
 # AnyModel Chat — changelog
 
+## v3.2 — 30 December 2026
+
+Audit fixes from a full review pass over the app, plus bridge shutdown
+polish:
+
+- Regenerating a compare reply now re-asks the same provider/model that
+  produced it (assistant messages remember their provider).
+- Pressing Stop during the first compare reply no longer starts the
+  second one.
+- Anthropic histories are role-coalesced before sending, so deleting a
+  message can no longer produce two same-role messages in a row (which
+  the Anthropic API rejects).
+- Mid-stream Anthropic error events are surfaced instead of being
+  swallowed as an "empty reply".
+- Bridge: SIGINT/SIGTERM now close all sessions and terminate their
+  agent processes (no orphaned CLIs). Covered by two new tests —
+  suites now stand at 24 app checks and 17 bridge checks, all passing.
+
 ## v3.1 — 30 December 2026
 
 - **Compare mode**: a Compare toggle in the top bar adds a second

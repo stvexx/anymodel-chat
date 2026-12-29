@@ -23,7 +23,7 @@ const LOG = process.env.MOCK_ACP_LOG ||
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'mock-acp-log.jsonl');
 
 let promptCount = 0;
-fs.appendFileSync(LOG, JSON.stringify({ type: 'start', argv: process.argv.slice(2) }) + '\n');
+fs.appendFileSync(LOG, JSON.stringify({ type: 'start', pid: process.pid, argv: process.argv.slice(2) }) + '\n');
 
 function send(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
 

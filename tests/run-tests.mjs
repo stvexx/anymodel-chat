@@ -166,7 +166,7 @@ async function main() {
 
     console.log('— token auth (bridge restarted with BRIDGE_TOKEN) —');
     proc.kill('SIGTERM');
-    await sleep(400);
+    await sleep(600);
     proc = startBridge(tmp, { BRIDGE_TOKEN: 'sekrit' });
     await waitForHealth(proc);
     const noTok = await fetch(`${BASE}/v1/models`);
@@ -175,8 +175,22 @@ async function main() {
     check('wrong token -> 401', badTok.status === 401, String(badTok.status));
     const okTok = await chat({ token: 'sekrit', chatId: 'test-chat-T', messages: [{ role: 'user', content: 'Token hello' }] });
     check('right token -> chat works', okTok.status === 200 && okTok.text.includes('MOCK-REPLY'), `${okTok.status} ${okTok.text.slice(0, 120)}`);
+
+    console.log('— graceful shutdown —');
+    const startsNow = mockLog(tmp).filter(e => e.type === 'start');
+    const mockPid = startsNow[startsNow.length - 1].pid;
+    proc.kill('SIGTERM');
+    let exited = false;
+    for (let i = 0; i < 40 && !exited; i++) { if (proc.exitCode !== null) exited = true; else await sleep(100); }
+    check('bridge exits on SIGTERM', exited, `exitCode=${proc.exitCode}`);
+    let mockAlive = true;
+    try { process.kill(mockPid, 0); } catch { mockAlive = false; }
+    // The bridge SIGTERMs the agent and escalates to SIGKILL after 2 s;
+    // give the escalation a moment before declaring an orphan.
+    for (let i = 0; i < 25 && mockAlive; i++) { await sleep(100); try { process.kill(mockPid, 0); } catch { mockAlive = false; } }
+    check('agent process is not orphaned', !mockAlive, `mock pid ${mockPid} still alive`);
   } finally {
-    try { proc.kill('SIGTERM'); } catch {}
+    try { proc.kill('SIGKILL'); } catch {}
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

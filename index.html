@@ -584,10 +584,14 @@ function startEditMessage(chat, idx){
 }
 function regenerateAt(chat, idx){
   if(isStreaming) return;
-  /* Drop this assistant reply and everything after it, then re-stream. */
+  /* Drop this assistant reply and everything after it, then re-stream.
+     If the reply came from a specific provider/model (e.g. a compare
+     reply), regenerate with that same provider/model. */
+  var m=chat.messages[idx];
   chat.messages=chat.messages.slice(0, idx);
   saveState(); renderMessages();
-  streamReply(chat, providerById(chat.provider));
+  if(m && m.providerId){ streamReply(chat, providerById(m.providerId), {model:m.model||undefined}); }
+  else streamReply(chat, providerById(chat.provider));
 }
 function retryAfterError(chat, idx){
   if(isStreaming) return;
@@ -884,6 +888,24 @@ function buildApiMessages(chat, style, skipMsg){
   return out;
 }
 function estimateTokens(text){ return Math.ceil((text||"").length/4); }
+/* Anthropic requires strictly alternating roles; after a message is
+   deleted the history can hold two same-role messages in a row, so merge
+   neighbours that share a role (text joined, blocks concatenated). */
+function coalesceRoles(msgs){
+  var out=[];
+  msgs.forEach(function(m){
+    var prev=out[out.length-1];
+    if(prev && prev.role===m.role){
+      if(typeof prev.content==="string" && typeof m.content==="string"){ prev.content=prev.content+"\n\n"+m.content; }
+      else {
+        var a=Array.isArray(prev.content)? prev.content : [{type:"text",text:prev.content||""}];
+        var b=Array.isArray(m.content)? m.content : [{type:"text",text:m.content||""}];
+        prev.content=a.concat(b);
+      }
+    } else out.push({role:m.role, content:m.content});
+  });
+  return out;
+}
 function pushError(chat, p, msg){
   chat.messages.push({role:"error", content:p.name+": "+msg}); saveState(); renderMessages();
 }
@@ -892,7 +914,7 @@ function streamReply(chat, p, opts){
   var useModel=opts.model||chat.model;
   if(isStreaming) return;
   if(!useModel){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); return; }
-  var assistantMsg={role:"assistant", content:"", providerName:p.name, model:useModel};
+  var assistantMsg={role:"assistant", content:"", providerName:p.name, providerId:p.id, model:useModel};
   chat.messages.push(assistantMsg); saveState(); renderMessages();
   var inner=els.messagesInner; var lastEl=inner.lastElementChild;
   var bodyEl=lastEl? lastEl.querySelector(".msg-body"):null;
@@ -904,10 +926,10 @@ function streamReply(chat, p, opts){
   var history=buildApiMessages(chat, p.style, opts.skip||null).filter(function(m){ return !(m.role==="assistant" && m.content===""); });
   /* The placeholder assistant message has empty content and is filtered
      out above, so history ends at the last real user message. */
-  var streamUsage=null;
+  var streamUsage=null; var streamError=null;
   var request;
   if(p.style==="anthropic"){
-    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:useModel,max_tokens:4096,system:chat.systemPrompt||undefined,messages:history,stream:true})});
+    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:useModel,max_tokens:4096,system:chat.systemPrompt||undefined,messages:coalesceRoles(history),stream:true})});
   } else {
     var msgs2=[]; if(chat.systemPrompt) msgs2.push({role:"system",content:chat.systemPrompt});
     history.forEach(function(m){msgs2.push(m);});
@@ -935,7 +957,7 @@ function streamReply(chat, p, opts){
               if(j.type==="content_block_delta" && j.delta && typeof j.delta.text==="string") delta=j.delta.text;
               if(j.type==="message_start" && j.message && j.message.usage){ streamUsage={in:j.message.usage.input_tokens||0, out:j.message.usage.output_tokens||0}; }
               if(j.type==="message_delta" && j.usage){ if(!streamUsage) streamUsage={in:0,out:0}; streamUsage.out=j.usage.output_tokens||streamUsage.out; }
-              if(j.type==="error" && j.error) throw new Error(j.error.message||"Stream error");
+              if(j.type==="error" && j.error) streamError=j.error.message||"Stream error";
             }catch(e){ if(e.message && e.message!=="Unexpected end of JSON input") { /* ignore partial */ } }
           } else {
             if(line.indexOf("data:")!==0) return; var payload2=line.slice(5).trim(); if(payload2==="[DONE]") return; if(!payload2) return;
@@ -952,7 +974,7 @@ function streamReply(chat, p, opts){
     }
     function finishStream(){
       setStreaming(false); abortController=null;
-      if(!gotAny && !assistantMsg.content){ chat.messages=chat.messages.filter(function(m){return m!==assistantMsg;}); pushError(chat,p,"The provider returned an empty reply. Check the model name and try again."); }
+      if(!gotAny && !assistantMsg.content){ chat.messages=chat.messages.filter(function(m){return m!==assistantMsg;}); pushError(chat,p,streamError||"The provider returned an empty reply. Check the model name and try again."); }
       else {
         if(!chat.totals) chat.totals={tin:0,tout:0,est:false};
         if(streamUsage && (streamUsage.in||streamUsage.out)){
@@ -985,7 +1007,8 @@ function streamReply(chat, p, opts){
       else pushError(chat,p,msg+" If this is a CORS or network error, check the base URL, your connection, and (for Ollama) that OLLAMA_ORIGINS allows this page.");
     }
     setStreaming(false); abortController=null;
-    var doneCb2=opts.onDone; opts.onDone=null;
+    /* Do not chain the compare request when the user pressed Stop. */
+    var doneCb2 = err.name==="AbortError" ? null : opts.onDone; opts.onDone=null;
     if(doneCb2) setTimeout(doneCb2, 0);
   });
 }

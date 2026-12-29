@@ -125,6 +125,27 @@ console.log('— message building (incl. images) —');
     JSON.stringify(skipped.map(x => x.role)));
 }
 
+console.log('— role coalescing (Anthropic alternation) —');
+{
+  const c = sandbox.coalesceRoles;
+  const merged = c([
+    { role: 'user', content: 'one' },
+    { role: 'user', content: 'two' },
+    { role: 'assistant', content: 'reply' },
+    { role: 'user', content: 'three' },
+  ]);
+  check('consecutive user messages merge', merged.length === 3 && merged[0].content === 'one\n\ntwo', JSON.stringify(merged));
+  const blocks = c([
+    { role: 'user', content: [{ type: 'text', text: 'look' }] },
+    { role: 'user', content: 'and this' },
+  ]);
+  check('block and string neighbours merge into blocks',
+    blocks.length === 1 && Array.isArray(blocks[0].content) && blocks[0].content.length === 2,
+    JSON.stringify(blocks));
+  const untouched = c([{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }]);
+  check('alternating history is left alone', untouched.length === 2 && untouched[0].content === 'a');
+}
+
 console.log('— markdown export —');
 {
   const chat = {

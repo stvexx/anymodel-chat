@@ -686,6 +686,17 @@ const server = http.createServer(async (req, res) => {
   openAiError(res, 404, `No route for ${req.method} ${url.pathname}.`);
 });
 
+// Graceful shutdown: close every session (which terminates its agent
+// process) instead of leaving orphaned agent CLIs behind.
+function shutdown(signal) {
+  console.log(`[bridge] ${signal} received; closing ${sessions.size} session(s) and exiting`);
+  for (const e of [...sessions.values()]) destroySession(e, `bridge shutdown (${signal})`);
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
 server.listen(PORT, HOST, () => {
   const shownHost = HOST === '127.0.0.1' ? '127.0.0.1' : HOST;
   console.log('');
