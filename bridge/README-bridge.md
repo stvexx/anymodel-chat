@@ -62,7 +62,9 @@ kept at once (`BRIDGE_MAX_SESSIONS`).
   `BRIDGE_TOKEN`** — the bridge prints a loud warning if it is reachable
   beyond localhost without a token.
 - `GET /health` — unauthenticated status check: version, uptime, live
-  session count, whether auth is on.
+  session count, whether auth is on, and an `agents` map showing which
+  agent commands were found on PATH (the startup banner flags missing
+  ones too, so a CLI that is installed but not on PATH is obvious).
 - `BRIDGE_LOG` — path to a request log file. When set, the bridge
   appends one JSON line per chat request (timestamp, model, chat,
   duration, status). Message contents are never logged.

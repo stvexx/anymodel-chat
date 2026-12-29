@@ -209,6 +209,49 @@ async function main() {
     check('log records the model and stream flag', logLines.some(l => l.model === 'mock' && l.stream === true));
     check('log never contains message contents', !fs.readFileSync(logPath, 'utf8').includes('A first question'));
 
+    console.log('— config override (bridge.config.json) —');
+    proc.kill('SIGTERM');
+    await sleep(600);
+    const cfgNow = JSON.parse(fs.readFileSync(path.join(tmp, 'bridge.config.json'), 'utf8'));
+    cfgNow.agents.mock2 = { name: 'Mock Two (from config)', command: process.execPath, args: [MOCK] };
+    cfgNow.agents.ghost = { name: 'Ghost (missing command)', command: 'definitely-not-a-real-command-xyz', args: [] };
+    fs.writeFileSync(path.join(tmp, 'bridge.config.json'), JSON.stringify(cfgNow));
+    proc = startBridge(tmp, {});
+    await waitForHealth(proc);
+    const health2 = await (await fetch(`${BASE}/health`)).json();
+    check('/health reports which agent commands were found',
+      health2.agents && health2.agents.mock === true && health2.agents.mock2 === true && health2.agents.ghost === false,
+      JSON.stringify(health2.agents));
+    const models2 = await (await fetch(`${BASE}/v1/models`)).json();
+    check('config adds a new agent to /v1/models', models2.data.some(m => m.id === 'mock2'), JSON.stringify(models2.data.map(m => m.id)));
+    check('built-in agents survive a config override', models2.data.some(m => m.id === 'mock'));
+    const c2 = await chat({ model: 'mock2', chatId: 'test-chat-CFG', messages: [{ role: 'user', content: 'Config hello' }] });
+    check('chat works through the config-defined agent', c2.status === 200 && c2.text.includes('MOCK-REPLY'), `${c2.status} ${c2.text.slice(0, 120)}`);
+
+    console.log('— session caps: LRU eviction + idle expiry —');
+    proc.kill('SIGTERM');
+    await sleep(600);
+    proc = startBridge(tmp, { BRIDGE_MAX_SESSIONS: '2' });
+    await waitForHealth(proc);
+    await chat({ chatId: 'test-chat-L1', messages: [{ role: 'user', content: 'L1' }] });
+    await chat({ chatId: 'test-chat-L2', messages: [{ role: 'user', content: 'L2' }] });
+    await chat({ chatId: 'test-chat-L3', messages: [{ role: 'user', content: 'L3' }] });
+    const sessL = await (await fetch(`${BASE}/sessions`)).json();
+    const chatsL = sessL.data.map(s => s.chat);
+    check('with a cap of 2, the least recently used session is evicted',
+      sessL.data.length === 2 && chatsL.some(c => c.startsWith('test-chat-L3')) && !chatsL.some(c => c.startsWith('test-chat-L1')),
+      JSON.stringify(chatsL));
+    proc.kill('SIGTERM');
+    await sleep(600);
+    proc = startBridge(tmp, { BRIDGE_SESSION_IDLE_MS: '400' });
+    await waitForHealth(proc);
+    await chat({ chatId: 'test-chat-I1', messages: [{ role: 'user', content: 'I1' }] });
+    const sessI1 = await (await fetch(`${BASE}/sessions`)).json();
+    check('session exists before the idle timeout', sessI1.data.some(s => s.chat.startsWith('test-chat-I1')));
+    await sleep(2000);
+    const sessI2 = await (await fetch(`${BASE}/sessions`)).json();
+    check('session is swept after the idle timeout', !sessI2.data.some(s => s.chat.startsWith('test-chat-I1')), JSON.stringify(sessI2.data.map(s => s.chat)));
+
     console.log('— graceful shutdown —');
     const startsNow = mockLog(tmp).filter(e => e.type === 'start');
     const mockPid = startsNow[startsNow.length - 1].pid;

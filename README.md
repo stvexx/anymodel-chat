@@ -24,13 +24,15 @@ Your own AI chat app that runs entirely in the browser. Bring your own API keys 
 ## How it works
 
 - Pick a provider in the top bar, type a model name or press "Fetch models" to load the provider's live model list.
-- Replies stream in live, with markdown and code block rendering (each code block has a Copy button).
+- Replies stream in live, with markdown rendering including tables and code blocks (language label + Copy button each).
 - Every message can be copied, edited and resent, regenerated, or deleted. Replies can also be read aloud (Listen), and you can dictate with the 🎙 button where the browser supports it.
+- While a reply streams, you can already type and Send the next message — it queues and goes automatically when the reply finishes. Half-typed text is kept as a per-chat draft when you switch chats.
+- **Compare mode** lets a second model answer the same prompt side by side. **Find** (in the chat bar) jumps between matching messages.
 - Attach images with the 📎 button or by pasting; they are downscaled on the device and sent to vision-capable models.
 - Save reusable prompts as **snippets** and insert them into any chat.
-- Chats save automatically on the device and remember which provider and model they used. Search, pin, rename and duplicate them in the sidebar.
-- The bar above a chat shows its token usage and estimated cost (real usage when the provider reports it, a marked ~estimate otherwise; subscription chats show no per-token cost).
-- Export all chats and settings as a JSON backup (keys are never included) or a single chat as Markdown; import a backup on any device.
+- Chats save automatically on the device and remember which provider and model they used. Search, pin, rename and duplicate them in the sidebar; copy or share a whole chat from the chat bar.
+- The bar above a chat shows its token usage and estimated cost (real usage when the provider reports it, a marked ~estimate otherwise; subscription chats show no per-token cost). Per-provider Temperature / Max tokens and a monthly budget warning live in Settings.
+- Export all chats and settings as a JSON backup (keys are never included) or a single chat as Markdown; importing a backup offers Merge (keep your chats) or Replace.
 - A system prompt for new chats and an Auto / Light / Dark theme can be set in "Providers and keys".
 - Provider errors (wrong key, no credit, network problems) are shown in the chat with the provider's own error text.
 
@@ -40,4 +42,4 @@ Everything lives under one local storage key (`anymodel.v1`) in your browser: AP
 
 ## Status
 
-Version 3 (see `CHANGELOG.md`). The bridge has an automated test suite in `tests/` — run `node tests/run-tests.mjs`.
+Version 3.8 (see `CHANGELOG.md`). Automated test suites live in `tests/` — run `node tests/app-tests.mjs` (app logic) and `node tests/run-tests.mjs` (bridge, end to end against a mock ACP agent).

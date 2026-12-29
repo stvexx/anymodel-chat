@@ -1,5 +1,27 @@
 # AnyModel Chat — changelog
 
+## v3.9 — 30 December 2026
+
+- Markdown: strikethrough (~~text~~) and task lists (- [ ] / - [x])
+  now render properly, and bare URLs become links (without touching
+  URLs inside markdown links or code).
+- Bridge: the idle-session sweep adapts to short configured timeouts
+  (was fixed at 60 s); LRU eviction and idle expiry are now covered
+  by automated tests.
+- Test suites: 54 app checks + 30 bridge checks, all passing.
+
+## v3.8 — 30 December 2026
+
+- **Markdown tables** now render as real tables (with inline
+  formatting inside cells), and code blocks show their language.
+- **Monthly budget** in Settings: the chat bar shows this month's
+  spend at 80% of the budget and warns at 100%.
+- **Scrolling respects the reader**: streaming no longer pulls you to
+  the bottom when you have scrolled up; a ↓ button appears instead.
+- Bridge config loading is now covered by tests (override merging,
+  config-defined agents).
+- Test suites: 50 app checks + 27 bridge checks, all passing.
+
 ## v3.7 — 30 December 2026
 
 - **Message queueing**: while a reply streams, Send queues your next

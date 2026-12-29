@@ -224,5 +224,82 @@ console.log('— backup import merge —');
   check('inputs are not mutated', existing.length === 2 && imported[0].id === 'b' && r.items[2] !== imported[0]);
 }
 
+console.log('— monthly budget cost —');
+{
+  const now = new Date(2026, 11, 30, 12, 0, 0).getTime(); // 30 Dec 2026
+  const dec = new Date(2026, 11, 15, 12, 0, 0).getTime();
+  const nov = new Date(2026, 10, 20, 12, 0, 0).getTime();
+  const chats = [{
+    messages: [
+      { role: 'assistant', model: 'gemini-helium', ts: dec, usage: { in: 1_000_000, out: 1_000_000 } }, // $1.50 + $7.50 = $9
+      { role: 'assistant', model: 'gemini-helium', ts: nov, usage: { in: 1_000_000, out: 1_000_000 } }, // last month: excluded
+      { role: 'assistant', model: 'gemini-helium', usage: { in: 1_000_000, out: 1_000_000 } },           // no timestamp: excluded
+      { role: 'user', content: 'hi', ts: dec },
+      { role: 'assistant', model: 'no-such-model', ts: dec, usage: { in: 5, out: 5 } },                  // unpriced: excluded
+    ],
+  }];
+  const total = sandbox.monthlyCost(chats, now);
+  check('monthly cost counts only this month\'s priced, timestamped replies', Math.abs(total - 9) < 1e-9, String(total));
+  check('monthly cost of nothing is zero', sandbox.monthlyCost([], now) === 0);
+}
+
+console.log('— code block language label —');
+{
+  const withLang = sandbox.renderMarkdown('```js\nvar a = 1;\n```');
+  check('fence language becomes a label', withLang.includes("class='code-lang'>js</span>"), withLang);
+  check('code content is still escaped inside the block', withLang.includes('<code>var a = 1;</code>'), withLang);
+  const noLang = sandbox.renderMarkdown('```\nplain\n```');
+  check('no label without a language', !noLang.includes('code-lang'), noLang);
+  const evil = sandbox.renderMarkdown('```<script>\nx\n```');
+  check('a non-word fence info string is dropped, not injected', !evil.includes('<script>') && !evil.includes('code-lang'), evil);
+}
+
+console.log('— markdown tables —');
+{
+  const md = '| Name | Price |\n|---|---|\n| Helium | $1.50 |\n| **Neon** | $3.00 |';
+  const html = sandbox.renderMarkdown(md);
+  check('table renders head and body cells',
+    html.includes('<table>') && html.includes('<th>Name</th>') && html.includes('<td>Helium</td>') && html.includes('<td>$1.50</td>'), html);
+  check('inline formatting works inside cells', html.includes('<td><strong>Neon</strong></td>'), html);
+  const notTable = sandbox.renderMarkdown('| just a pipe line |');
+  check('a lone pipe line stays a paragraph', !notTable.includes('<table>') && notTable.includes('<p>'), notTable);
+  const noSep = sandbox.renderMarkdown('| a | b |\n| c | d |');
+  check('rows without a separator row are not a table', !noSep.includes('<table>'), noSep);
+}
+
+console.log('— markdown extras: strikethrough + task lists —');
+{
+  check('strikethrough renders as <del>', sandbox.renderMarkdown('this is ~~gone~~ now').includes('<del>gone</del>'));
+  const tasks = sandbox.renderMarkdown('- [ ] buy milk\n- [x] call mum\n- plain item');
+  check('open task renders an unchecked box', tasks.includes("<li class='task'><input type='checkbox' disabled> buy milk</li>"), tasks);
+  check('done task renders a checked box', tasks.includes("<li class='task'><input type='checkbox' disabled checked> call mum</li>"), tasks);
+  check('plain list items are untouched', tasks.includes('<li>plain item</li>'), tasks);
+}
+
+console.log('— bare URL linkification —');
+{
+  const bare = sandbox.renderMarkdown('more at https://example.com/page?a=1.');
+  check('bare URL becomes a link, trailing period excluded',
+    bare.includes('<a href="https://example.com/page?a=1"') && bare.includes('>https://example.com/page?a=1</a>.'), bare);
+  const mdLink = sandbox.renderMarkdown('[docs](https://example.com/docs)');
+  check('markdown link is not double-wrapped', (mdLink.match(/<a /g) || []).length === 1, mdLink);
+  const inCode = sandbox.renderMarkdown('run `curl https://example.com` now');
+  check('URL inside inline code stays plain', !inCode.includes('<a '), inCode);
+  const paren = sandbox.renderMarkdown('(see https://example.com/x)');
+  check('closing paren is not swallowed into the URL', paren.includes('>https://example.com/x</a>)'), paren);
+}
+
+console.log('— role coalescing with mixed content —');
+{
+  const mixed = sandbox.coalesceRoles([
+    { role: 'user', content: 'look' },
+    { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AA' } }] },
+    { role: 'assistant', content: 'ok' },
+    { role: 'assistant', content: 'more' },
+  ]);
+  check('mixed string+blocks merge into one user message', mixed.length === 2 && Array.isArray(mixed[0].content) && mixed[0].content.length === 2, JSON.stringify(mixed).slice(0, 160));
+  check('assistant strings concatenate', mixed[1].content === 'ok\n\nmore', JSON.stringify(mixed[1]));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

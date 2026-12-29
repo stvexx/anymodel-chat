@@ -138,6 +138,27 @@ for (const [id, a] of Object.entries(AGENTS)) {
   }
 }
 
+// Is each agent's command actually present? A PATH lookup only — nothing
+// is executed — so a missing CLI is visible in the banner and /health
+// instead of surfacing as a cryptic spawn error on the first message.
+// (Steven's PC once had node installed but missing from PATH.)
+function commandOnPath(cmd) {
+  if (!cmd) return false;
+  if (cmd.includes('/') || cmd.includes('\\')) {
+    try { return fs.existsSync(cmd); } catch { return false; }
+  }
+  const exts = process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : [''];
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  for (const d of dirs) {
+    for (const e of exts) {
+      try { if (fs.existsSync(path.join(d, cmd + e))) return true; } catch {}
+    }
+  }
+  return false;
+}
+const AGENT_FOUND = {};
+for (const [id, a] of Object.entries(AGENTS)) AGENT_FOUND[id] = commandOnPath(a.command);
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -399,7 +420,9 @@ function getOrCreateSession(agentId, chatInfo) {
   return { entry, created: true };
 }
 
-// Idle expiry sweep.
+// Idle expiry sweep. The sweep runs at least every minute, and more
+// often when a short idle timeout is configured (tests, development).
+const SWEEP_MS = Math.min(60_000, Math.max(250, IDLE_MS));
 setInterval(() => {
   const now = Date.now();
   for (const e of [...sessions.values()]) {
@@ -407,7 +430,7 @@ setInterval(() => {
       destroySession(e, `idle for more than ${Math.round(IDLE_MS / 60000)} min`);
     }
   }
-}, 60_000).unref();
+}, SWEEP_MS).unref();
 
 // Make sure the entry has a live, initialised agent process. If the process
 // died since last use, respawn it (self-healing); the caller reseeds.
@@ -561,6 +584,7 @@ const server = http.createServer(async (req, res) => {
       status: 'ok', version: '3.0.0',
       uptime_s: Math.round((Date.now() - STARTED_AT) / 1000),
       sessions: sessions.size, auth: TOKEN ? 'token' : 'none',
+      agents: AGENT_FOUND,
     }));
     return;
   }
@@ -740,7 +764,7 @@ server.listen(PORT, HOST, () => {
   console.log('  Models (use these ids as the "model" in AnyModel Chat):');
   for (const m of Object.values(MODELS)) {
     const base = AGENTS[m.agentId];
-    console.log(`    ${m.modelId.padEnd(14)} ${m.name}  ->  ${m.command} ${m.args.join(' ')}${base && base.verified ? '' : '  (unverified)'}`);
+    console.log(`    ${m.modelId.padEnd(14)} ${m.name}  ->  ${m.command} ${m.args.join(' ')}${base && base.verified ? '' : '  (unverified)'}${AGENT_FOUND[m.agentId] ? '' : '  (command NOT FOUND on PATH)'}`);
   }
   console.log('');
   if (HOST !== '127.0.0.1' && HOST !== 'localhost' && !TOKEN) {
