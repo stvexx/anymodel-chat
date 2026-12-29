@@ -1,5 +1,18 @@
 # AnyModel Chat — changelog
 
+## v3.6 — 30 December 2026
+
+- **Backup import is no longer all-or-nothing**: importing offers
+  Merge (adds the backup's chats and snippets to yours, settings
+  untouched, id collisions regenerated) or Replace, with a clear
+  choice dialog.
+- **PWA**: "New chat" app shortcut (long-press the installed icon);
+  service-worker cache bumped to `anymodel-v4`.
+- Bridge (Windows): a `bridge.env` settings file (token, log, port)
+  is now read by both `start-bridge.bat` and the hidden autostart
+  launcher; see `bridge.env.example`.
+- Test suites: 40 app checks + 24 bridge checks, all passing.
+
 ## v3.5 — 30 December 2026
 
 - **Copy / Share a whole chat** from the chat bar (Copy puts the

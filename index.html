@@ -269,6 +269,20 @@ a{color:var(--primary)}
   </div>
 </div>
 
+<!-- Import choice -->
+<div class="modal-overlay" id="importOverlay" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+  <div class="modal">
+    <h2 id="importTitle">Import backup</h2>
+    <p class="sub" id="importInfo">This backup contains chats. How should they be imported? Your API keys are never in a backup and always stay as they are.</p>
+    <div class="modal-actions" style="flex-wrap:wrap">
+      <button class="btn-ghost" type="button" id="importCancelBtn">Cancel</button>
+      <button class="btn-ghost" type="button" id="importReplaceBtn">Replace everything</button>
+      <button class="btn-primary" type="button" id="importMergeBtn">Merge — keep my chats</button>
+    </div>
+    <p class="sub" style="margin-top:10px"><strong>Merge</strong> adds the backup's chats and snippets to what you already have (settings untouched). <strong>Replace</strong> swaps chats, snippets and settings for the backup's.</p>
+  </div>
+</div>
+
 <!-- Snippets -->
 <div class="modal-overlay" id="snippetsOverlay" role="dialog" aria-modal="true" aria-labelledby="snippetsTitle">
   <div class="modal">
@@ -740,6 +754,50 @@ document.getElementById("exportAllBtn").addEventListener("click",function(){
     lastProvider:state.lastProvider, fetchedModels:state.fetchedModels, snippets:state.snippets, chats:state.chats};
   downloadFile("anymodel-backup.json", JSON.stringify(backup,null,2), "application/json");
 });
+function mergeById(existing, imported){
+  var seen={}; (existing||[]).forEach(function(x){ if(x && x.id) seen[x.id]=true; });
+  var out=(existing||[]).slice(); var added=0;
+  (imported||[]).forEach(function(x){
+    if(!x || typeof x!=="object") return;
+    var copy=JSON.parse(JSON.stringify(x));
+    if(!copy.id || seen[copy.id]) copy.id=uid();
+    seen[copy.id]=true;
+    out.push(copy); added++;
+  });
+  return {items:out, added:added};
+}
+var pendingImport=null;
+var importOverlay=document.getElementById("importOverlay");
+function closeImport(){ importOverlay.classList.remove("open"); pendingImport=null; }
+document.getElementById("importCancelBtn").addEventListener("click",closeImport);
+importOverlay.addEventListener("click",function(e){ if(e.target===importOverlay) closeImport(); });
+document.getElementById("importReplaceBtn").addEventListener("click",function(){
+  var data=pendingImport; if(!data) return;
+  state.chats=data.chats;
+  state.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
+  if(typeof data.systemPrompt==="string") state.systemPrompt=data.systemPrompt;
+  if(typeof data.theme==="string") state.theme=data.theme;
+  if(data.models) state.models=data.models;
+  if(data.bases) state.bases=data.bases;
+  if(data.lastProvider) state.lastProvider=data.lastProvider;
+  if(data.fetchedModels) state.fetchedModels=data.fetchedModels;
+  if(Array.isArray(data.snippets)) state.snippets=data.snippets;
+  state.currentChatId= state.chats.length? state.chats[0].id : null;
+  applyTheme(); saveState(); renderAll();
+  closeImport();
+  alert("Backup imported: "+state.chats.length+" chats (replaced).");
+});
+document.getElementById("importMergeBtn").addEventListener("click",function(){
+  var data=pendingImport; if(!data) return;
+  data.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
+  var merged=mergeById(state.chats, data.chats);
+  state.chats=merged.items;
+  if(Array.isArray(data.snippets)) state.snippets=mergeById(state.snippets, data.snippets).items;
+  if(!state.currentChatId && state.chats.length) state.currentChatId=state.chats[0].id;
+  saveState(); renderAll();
+  closeImport();
+  alert("Backup merged: "+merged.added+" chats added, nothing removed.");
+});
 document.getElementById("importAllBtn").addEventListener("click",function(){ document.getElementById("importFile").click(); });
 document.getElementById("importFile").addEventListener("change",function(e){
   var f=e.target.files && e.target.files[0]; if(!f) return;
@@ -748,19 +806,9 @@ document.getElementById("importFile").addEventListener("change",function(e){
     try{
       var data=JSON.parse(String(reader.result||""));
       if(!data || !Array.isArray(data.chats)) throw new Error("not an AnyModel backup");
-      if(!confirm("Import this backup? It replaces your current chats and settings on this device. Your API keys stay as they are.")) return;
-      state.chats=data.chats;
-      state.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
-      if(typeof data.systemPrompt==="string") state.systemPrompt=data.systemPrompt;
-      if(typeof data.theme==="string") state.theme=data.theme;
-      if(data.models) state.models=data.models;
-      if(data.bases) state.bases=data.bases;
-      if(data.lastProvider) state.lastProvider=data.lastProvider;
-      if(data.fetchedModels) state.fetchedModels=data.fetchedModels;
-      if(Array.isArray(data.snippets)) state.snippets=data.snippets;
-      state.currentChatId= state.chats.length? state.chats[0].id : null;
-      applyTheme(); saveState(); renderAll();
-      alert("Backup imported: "+state.chats.length+" chats.");
+      pendingImport=data;
+      document.getElementById("importInfo").textContent="This backup contains "+data.chats.length+" chats"+(Array.isArray(data.snippets)? " and "+data.snippets.length+" snippets":"")+". How should they be imported? Your API keys are never in a backup and always stay as they are.";
+      importOverlay.classList.add("open");
     }catch(err){ alert("Could not import that file: "+err.message); }
     e.target.value="";
   };
@@ -1277,6 +1325,12 @@ try{ if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js")
 applyTheme();
 renderProviderSelect();
 if(!state.chats.length){ createChat(); } else { if(!state.currentChatId || !currentChat()) state.currentChatId=state.chats[0].id; renderAll(); }
+try{
+  if(new URLSearchParams(location.search).get("new")==="1"){
+    createChat();
+    history.replaceState(null,"",location.pathname);
+  }
+}catch(e){}
 saveState();
 </script>
 </body>

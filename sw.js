@@ -3,7 +3,7 @@
 // Cross-origin requests (AI provider APIs, the localhost ACP bridge) are
 // never intercepted — they pass straight through to the network.
 
-const CACHE_NAME = "anymodel-v3";
+const CACHE_NAME = "anymodel-v4";
 const APP_SHELL = [
   "./",
   "./index.html",

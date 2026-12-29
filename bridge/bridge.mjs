@@ -45,11 +45,11 @@ import { fileURLToPath } from 'node:url';
 const BRIDGE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.BRIDGE_PORT || 8799);
 const HOST = process.env.BRIDGE_HOST || '127.0.0.1';
-const TOKEN = process.env.BRIDGE_TOKEN || '';
+const TOKEN = (process.env.BRIDGE_TOKEN || '').trim();
 // Optional request log: BRIDGE_LOG=<path> appends one JSON line per chat
 // request (timestamp, model, chat, stream, duration, status). Message
 // contents are never logged.
-const LOG_FILE = process.env.BRIDGE_LOG || '';
+const LOG_FILE = (process.env.BRIDGE_LOG || '').trim();
 function logEvent(obj) {
   if (!LOG_FILE) return;
   try { fs.appendFileSync(LOG_FILE, JSON.stringify({ ts: new Date().toISOString(), ...obj }) + '\n'); } catch {}

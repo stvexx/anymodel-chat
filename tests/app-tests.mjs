@@ -212,5 +212,17 @@ console.log('— find in chat —');
   check('no match returns empty', sandbox.findMatches(msgs, 'zebra').length === 0);
 }
 
+console.log('— backup import merge —');
+{
+  const existing = [{ id: 'a', title: 'Keep me' }, { id: 'b', title: 'And me' }];
+  const imported = [{ id: 'b', title: 'Collision' }, { id: 'c', title: 'New one' }, { title: 'No id' }];
+  const r = sandbox.mergeById(existing, imported);
+  check('merge keeps existing first and appends all imported', r.items.length === 5 && r.added === 3 && r.items[0].title === 'Keep me');
+  const ids = r.items.map(x => x.id);
+  check('all ids unique after merge', new Set(ids).size === 5, ids.join(','));
+  check('colliding and missing ids were regenerated', r.items[2].id !== 'b' && typeof r.items[4].id === 'string' && r.items[4].id.length > 0);
+  check('inputs are not mutated', existing.length === 2 && imported[0].id === 'b' && r.items[2] !== imported[0]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

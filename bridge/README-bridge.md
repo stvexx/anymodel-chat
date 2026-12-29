@@ -39,6 +39,12 @@ A window opens showing the agents it found and the address
 `http://127.0.0.1:8799/v1`. Keep that window open while you chat; closing it
 stops the bridge.
 
+**Windows settings file:** copy `bridge.env.example` to `bridge.env`
+(same folder) and uncomment the lines you need — `start-bridge.bat` and
+`bridge-hidden.vbs` both read it, so the token/log/port settings apply
+to the autostart path too. On other systems, set the same variables in
+the shell or the service's env file.
+
 To use a different port, set the `BRIDGE_PORT` environment variable before
 starting (e.g. `BRIDGE_PORT=9000 node bridge.mjs`). Requests time out after
 120 seconds (`BRIDGE_TIMEOUT_MS` can change that). Sessions idle out after
@@ -57,6 +63,9 @@ kept at once (`BRIDGE_MAX_SESSIONS`).
   beyond localhost without a token.
 - `GET /health` — unauthenticated status check: version, uptime, live
   session count, whether auth is on.
+- `BRIDGE_LOG` — path to a request log file. When set, the bridge
+  appends one JSON line per chat request (timestamp, model, chat,
+  duration, status). Message contents are never logged.
 - **On a server instead of your PC?** See `vps/README-vps.md` — a
   systemd unit, an env template, and a Tailscale Serve setup that keeps
   the bridge reachable only from your own devices.
