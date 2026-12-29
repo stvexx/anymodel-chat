@@ -131,3 +131,16 @@ subscription on that machine):
   there). The first real conversation on your PC is the true end-to-end
   test — if an agent answers with an error, AnyModel Chat shows the
   agent's own error text, which is the thing to send back for fixing.
+
+## Start automatically with Windows
+
+So you never have to start the bridge by hand:
+
+1. Double-click `install-autostart.bat` once. It puts a shortcut in your Windows Startup folder.
+2. From then on, the bridge starts hidden in the background at every logon (no window). To use it immediately without logging out, double-click `bridge-hidden.vbs` once.
+
+Notes:
+- Only one bridge can run at a time (they share port 8799). With autostart on, do not also double-click `start-bridge.bat`; if the app cannot reach the bridge, check Task Manager for `node.exe`.
+- The bridge only listens on your own machine (127.0.0.1) and the agents only run when the app sends a message.
+- To stop the bridge right now: end the `node.exe` process in Task Manager.
+- To remove autostart: run `uninstall-autostart.bat`.
