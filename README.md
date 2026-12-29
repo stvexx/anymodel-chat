@@ -25,9 +25,10 @@ Your own AI chat app that runs entirely in the browser. Bring your own API keys 
 
 - Pick a provider in the top bar, type a model name or press "Fetch models" to load the provider's live model list.
 - Replies stream in live, with markdown and code block rendering (each code block has a Copy button).
-- Every message can be copied, edited and resent, regenerated, or deleted.
+- Every message can be copied, edited and resent, regenerated, or deleted. Replies can also be read aloud (Listen), and you can dictate with the 🎙 button where the browser supports it.
 - Attach images with the 📎 button or by pasting; they are downscaled on the device and sent to vision-capable models.
-- Chats save automatically on the device and remember which provider and model they used. Search, pin and rename them in the sidebar.
+- Save reusable prompts as **snippets** and insert them into any chat.
+- Chats save automatically on the device and remember which provider and model they used. Search, pin, rename and duplicate them in the sidebar.
 - The bar above a chat shows its token usage and estimated cost (real usage when the provider reports it, a marked ~estimate otherwise; subscription chats show no per-token cost).
 - Export all chats and settings as a JSON backup (keys are never included) or a single chat as Markdown; import a backup on any device.
 - A system prompt for new chats and an Auto / Light / Dark theme can be set in "Providers and keys".

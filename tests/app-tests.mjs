@@ -162,5 +162,22 @@ console.log('— markdown export —');
     out);
 }
 
+console.log('— duplicate chat + combined export —');
+{
+  const orig = {
+    id: 'c1', title: 'Deep talk', provider: 'gemini', model: 'gemini-helium', pinned: true,
+    messages: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }],
+    totals: { tin: 5, tout: 7, est: false },
+  };
+  const copy = sandbox.cloneChatData(orig);
+  check('clone gets a new id and a (copy) title', copy.id !== 'c1' && copy.title === 'Deep talk (copy)');
+  check('clone is unpinned and deeply independent', copy.pinned === false && copy.messages !== orig.messages && copy.totals !== orig.totals);
+  copy.messages.push({ role: 'user', content: 'extra' });
+  check('mutating the clone leaves the original alone', orig.messages.length === 2);
+  const all = sandbox.allChatsMarkdown([orig, copy]);
+  check('combined export contains both chats with a separator',
+    all.includes('# Deep talk') && all.includes('# Deep talk (copy)') && all.includes('\n\n---\n\n'), all.slice(0, 120));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

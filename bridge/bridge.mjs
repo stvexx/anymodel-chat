@@ -578,6 +578,22 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'DELETE' && url.pathname === '/sessions') {
+    // Close the live session(s) for one chat: DELETE /sessions?chat_id=<id>
+    // The agent process is terminated; the next message reseeds from the
+    // history the app sends, so no conversation is lost. Handy when an
+    // agent gets stuck, and the supported way to free a slot on demand.
+    const chatId = url.searchParams.get('chat_id');
+    if (!chatId) return openAiError(res, 400, 'Pass ?chat_id=<chat id> to close that chat\'s session(s).');
+    let closed = 0;
+    for (const e of [...sessions.values()]) {
+      if (e.chatId === chatId) { destroySession(e, 'closed via API'); closed++; }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ object: 'list', data: { closed } }));
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname === '/sessions') {
     const now = Date.now();
     res.writeHead(200, { 'Content-Type': 'application/json' });

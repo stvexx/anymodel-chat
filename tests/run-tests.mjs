@@ -160,6 +160,32 @@ async function main() {
       r6.status === 200 && starts.length === 3 && starts[2].argv.includes('--fast'),
       JSON.stringify(starts.map(s => s.argv)));
 
+    console.log('— session management (DELETE /sessions) —');
+    const startsBeforeD = mockLog(tmp).filter(e => e.type === 'start').length;
+    const d1 = await chat({ chatId: 'test-chat-D', messages: [{ role: 'user', content: 'D one' }] });
+    const sessD = await (await fetch(`${BASE}/sessions`)).json();
+    check('chat D session exists', d1.status === 200 && sessD.data.some(s => s.chat.startsWith('test-chat-D')), JSON.stringify(sessD.data.map(s => s.chat)));
+    const del = await fetch(`${BASE}/sessions?chat_id=${encodeURIComponent('test-chat-D')}`, { method: 'DELETE' });
+    const delJson = await del.json();
+    check('DELETE closes the session', del.status === 200 && delJson.data.closed === 1, `${del.status} ${JSON.stringify(delJson)}`);
+    const sessD2 = await (await fetch(`${BASE}/sessions`)).json();
+    check('session is gone from /sessions', !sessD2.data.some(s => s.chat.startsWith('test-chat-D')));
+    const d2 = await chat({
+      chatId: 'test-chat-D',
+      messages: [
+        { role: 'user', content: 'D one' },
+        { role: 'assistant', content: 'MOCK-REPLY[1]' },
+        { role: 'user', content: 'D two' },
+      ],
+    });
+    const startsAfterD = mockLog(tmp).filter(e => e.type === 'start').length;
+    const promptsNow = mockLog(tmp).filter(e => e.type === 'prompt');
+    const lastPrompt = promptsNow[promptsNow.length - 1];
+    check('next message respawns the agent and reseeds with full history',
+      d2.status === 200 && startsAfterD === startsBeforeD + 2 &&
+      lastPrompt.text.includes('User: D one') && lastPrompt.text.includes('D two'),
+      `starts ${startsBeforeD} -> ${startsAfterD}; last prompt ${JSON.stringify(lastPrompt)}`);
+
     console.log('— errors —');
     const r7 = await chat({ model: 'no-such-model', messages: [{ role: 'user', content: 'hi' }] });
     check('unknown model returns 404', r7.status === 404 && r7.text.includes('no-such-model'), `${r7.status} ${r7.text.slice(0, 120)}`);

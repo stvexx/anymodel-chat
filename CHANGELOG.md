@@ -1,5 +1,19 @@
 # AnyModel Chat — changelog
 
+## v3.3 — 30 December 2026
+
+- **Prompt snippets**: a reusable-prompt library (sidebar → Prompt
+  snippets) — insert a saved prompt into any chat; snippets ride along
+  in backup exports.
+- **Duplicate chat** (⧉ in the sidebar) to branch a conversation.
+- **Export all chats (.md)**: every chat in one Markdown file.
+- **Voice input** (🎙, where the browser offers speech recognition) and
+  **Listen** on replies (reads them aloud; tap again to stop).
+- **Timestamps** on messages.
+- Bridge: `DELETE /sessions?chat_id=<id>` closes a chat's live session
+  on demand (the next message reseeds; nothing is lost).
+- Test suites extended: 28 app checks + 21 bridge checks, all passing.
+
 ## v3.2 — 30 December 2026
 
 Audit fixes from a full review pass over the app, plus bridge shutdown

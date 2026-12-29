@@ -128,6 +128,11 @@ built-in one).
 - **Debugging:** `GET http://127.0.0.1:8799/sessions` lists the live
   sessions (chat id truncated, agent, age, idle time, request and message
   counts).
+- **Closing a session on demand:** `DELETE
+  http://127.0.0.1:8799/sessions?chat_id=<chat id>` terminates that
+  chat's agent process and frees its slot. The conversation is not lost:
+  the next message reseeds a fresh session from the app's history. Use
+  it when an agent seems stuck.
 - **Tool calls are not approved.** The agents are coding agents and may ask
   permission to read files or run commands. The bridge always declines
   those requests, so the agent answers as a chat model instead of acting
@@ -254,8 +259,9 @@ signed in):
 The repo now ships a **mock ACP agent** and a test runner in `tests/`
 (`node tests/run-tests.mjs`). The mock speaks just enough ACP for the
 bridge to drive it and logs every prompt it receives, which makes the
-session behaviour assertable end to end. **15/15 checks pass**, including
-the ones v2 could not prove on this machine:
+session behaviour assertable end to end. **All checks pass (21 as of
+v3.3, including session close-on-demand and graceful shutdown)**,
+including the ones v2 could not prove on this machine:
 
 - ✅ First message seeds a session with exactly the flattened history.
 - ✅ **Second message on the same chat is incremental**: the mock received

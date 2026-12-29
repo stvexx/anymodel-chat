@@ -102,6 +102,27 @@ address:
 
 ---
 
+## Moving your chats between copies of the app
+
+Each address (origin) keeps its **own** storage: the app opened from a
+local file, the GitHub Pages address, and an installed PWA do not share
+chats or keys. To move your data between them, use the built-in backup:
+
+1. In the copy that has your chats: sidebar → **Export backup** (a JSON
+   file; it never contains API keys).
+2. In the new copy: sidebar → **Import backup** and pick that file.
+3. Re-enter your API keys in the new copy (they are deliberately not in
+   the backup).
+
+## If an installed app looks stale after an update
+
+The app shell is cached by a service worker with a versioned cache
+(`anymodel-v3` for the current version). After a push, an installed app
+normally picks the new version up on its next launch or the one after.
+If it still shows an old version: close the app fully and reopen it; if
+that does not help, clear the site data for the app's address in your
+browser (that wipes its local chats and keys, so export a backup first).
+
 ## What this is not
 
 This is **not a from-scratch native rewrite**. There is no separate
