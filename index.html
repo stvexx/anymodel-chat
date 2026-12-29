@@ -99,6 +99,13 @@ a{color:var(--primary)}
 .msg-user img.att{max-width:220px;max-height:220px;border-radius:10px;display:block;margin:0 0 8px}
 .msg-assistant{max-width:92%;background:var(--surface);border:1px solid var(--border);border-radius:18px 18px 18px 4px;padding:12px 14px;line-height:1.6;font-size:15px;word-break:break-word}
 .msg-label{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
+.findbar{display:none;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--surface)}
+.findbar.open{display:flex}
+.findbar input{flex:1;min-height:36px;border:1px solid var(--border);border-radius:9px;padding:6px 10px;background:var(--bg);font-size:14px;color:var(--text)}
+.findbar button{border:1px solid var(--border);background:var(--bg);border-radius:9px;min-width:36px;min-height:36px;font-size:14px;color:var(--text)}
+.find-count{font-size:12.5px;color:var(--muted);min-width:44px;text-align:center}
+.msg-wrap.find-hit{background:var(--accent-soft);border-radius:14px}
+.msg-wrap.find-current{background:var(--accent-soft);border-radius:14px;box-shadow:inset 3px 0 0 var(--accent)}
 .msg-meta{font-size:11.5px;color:var(--muted);margin-top:8px}
 .msg-error{max-width:92%;background:var(--error-bg);border:1.5px solid var(--error-border);color:var(--error-ink);border-radius:16px;padding:12px 14px;line-height:1.5;font-size:14px;white-space:pre-wrap;word-break:break-word}
 .msg-error strong{display:block;margin-bottom:4px}
@@ -230,11 +237,19 @@ a{color:var(--primary)}
     <div class="chatbar" id="chatbar">
       <span class="chatbar-title" id="chatbarTitle"></span>
       <span class="chatbar-meta" id="chatbarMeta"></span>
+      <button type="button" id="findBtn">Find</button>
       <button type="button" id="exportChatBtn">Export .md</button>
       <button type="button" id="promptChatBtn">System prompt</button>
       <button type="button" id="renameChatBtn">Rename</button>
     </div>
 
+    <div class="findbar" id="findbar">
+      <input id="findInput" type="text" placeholder="Find in this chat…" aria-label="Find in this chat">
+      <span class="find-count" id="findCount"></span>
+      <button type="button" id="findPrev" aria-label="Previous match">↑</button>
+      <button type="button" id="findNext" aria-label="Next match">↓</button>
+      <button type="button" id="findClose" aria-label="Close find">✕</button>
+    </div>
     <div class="messages" id="messages"><div class="messages-inner" id="messagesInner"></div></div>
 
     <div class="composer-wrap">
@@ -334,7 +349,7 @@ function msgCost(model, usage){
 
 var defaultState = function(){
   var models={}; PROVIDERS.forEach(function(p){ models[p.id]= p.models[0]||""; });
-  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", theme:"auto", compare:{enabled:false, provider:"gemini", model:"gemini-helium"}, snippets:[], chats:[], currentChatId:null, fetchedModels:{} };
+  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", theme:"auto", compare:{enabled:false, provider:"gemini", model:"gemini-helium"}, snippets:[], gen:{}, chats:[], currentChatId:null, fetchedModels:{} };
 };
 var state;
 try{ var raw=localStorage.getItem("anymodel.v1"); state = raw? JSON.parse(raw) : defaultState(); }catch(e){ state = defaultState(); }
@@ -345,6 +360,7 @@ if(typeof state.systemPrompt!=="string") state.systemPrompt="";
 if(typeof state.theme!=="string") state.theme="auto";
 if(!state.compare || typeof state.compare!=="object") state.compare={enabled:false, provider:"gemini", model:"gemini-helium"};
 if(!Array.isArray(state.snippets)) state.snippets=[];
+if(!state.gen || typeof state.gen!=="object") state.gen={};
 state.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
 function saveState(){ try{ localStorage.setItem("anymodel.v1", JSON.stringify(state)); }catch(e){} }
 function getBase(p){ if(p.editableBase){ var b=(state.bases[p.id]||"").trim(); return b || p.base; } return p.base; }
@@ -523,6 +539,7 @@ function renderMessages(){
   chat.messages.forEach(function(m, idx){
     var wrap=document.createElement("div");
     wrap.className="msg-wrap "+(m.role==="user"?"user":(m.role==="error"?"error":"assistant"));
+    wrap.setAttribute("data-mi", idx);
     var el=document.createElement("div");
     if(m.role==="user"){
       el.className="msg-user";
@@ -595,7 +612,7 @@ function createChat(){
   state.chats.unshift(chat); state.currentChatId=chat.id; saveState(); renderAll(); els.composerInput.focus(); return chat;
 }
 function ensureChat(){ var c=currentChat(); if(!c) c=createChat(); return c; }
-function selectChat(id){ state.currentChatId=id; state.lastProvider=currentChat().provider; saveState(); renderAll(); }
+function selectChat(id){ state.currentChatId=id; state.lastProvider=currentChat().provider; saveState(); if(typeof closeFind==="function") closeFind(); renderAll(); }
 function deleteChat(id){
   state.chats=state.chats.filter(function(c){return c.id!==id;});
   if(state.currentChatId===id) state.currentChatId= state.chats.length? state.chats[0].id : null;
@@ -790,6 +807,16 @@ function extractError(text){
   return (text||"").slice(0,300);
 }
 
+function genParams(providerId){
+  var g=(state.gen && state.gen[providerId]) || {};
+  var out={};
+  var t=parseFloat(g.temp);
+  if(isFinite(t) && t>=0 && t<=2) out.temperature=t;
+  var m=parseInt(g.max,10);
+  if(isFinite(m) && m>0) out.max_tokens=m;
+  return out;
+}
+
 /* ---------- Settings ---------- */
 function openSettings(noteText){
   els.providerCards.innerHTML="";
@@ -804,6 +831,18 @@ function openSettings(noteText){
       var binp=document.createElement("input"); binp.type="url"; binp.id="base-"+p.id; binp.placeholder=p.id==="custom"?"https://…/v1":(p.base||"http://localhost:11434/v1"); binp.value=state.bases[p.id]||""; binp.autocomplete="off"; card.appendChild(binp);
     }
     if(p.note){ var n=document.createElement("div"); n.className="note"; n.textContent=p.note; card.appendChild(n); }
+    if(p.id!=="acp"){
+      var gen=(state.gen && state.gen[p.id]) || {};
+      var grow=document.createElement("div"); grow.style.display="flex"; grow.style.gap="8px"; grow.style.marginTop="8px";
+      var tw=document.createElement("div"); tw.style.flex="1";
+      var ti=document.createElement("input"); ti.type="number"; ti.min="0"; ti.max="2"; ti.step="0.1";
+      ti.id="gen-temp-"+p.id; ti.placeholder="Temperature"; ti.value=(gen.temp!=null? gen.temp : ""); tw.appendChild(ti); grow.appendChild(tw);
+      var mw=document.createElement("div"); mw.style.flex="1";
+      var mi=document.createElement("input"); mi.type="number"; mi.min="1"; mi.step="1";
+      mi.id="gen-max-"+p.id; mi.placeholder="Max tokens"; mi.value=(gen.max!=null? gen.max : ""); mw.appendChild(mi); grow.appendChild(mw);
+      card.appendChild(grow);
+      var gh=document.createElement("div"); gh.className="note"; gh.textContent="Generation: blank = provider default."; card.appendChild(gh);
+    }
     els.providerCards.appendChild(card);
   });
   els.systemPromptInput.value=state.systemPrompt||"";
@@ -828,6 +867,12 @@ document.getElementById("saveSettingsBtn").addEventListener("click",function(){
   PROVIDERS.forEach(function(p){
     var k=document.getElementById("key-"+p.id); if(k) state.keys[p.id]=k.value.trim();
     var b=document.getElementById("base-"+p.id); if(b) state.bases[p.id]=b.value.trim();
+    var gt=document.getElementById("gen-temp-"+p.id), gm=document.getElementById("gen-max-"+p.id);
+    if(gt || gm){
+      var tv=gt? gt.value.trim() : "", mv=gm? gm.value.trim() : "";
+      if(tv || mv){ if(!state.gen) state.gen={}; state.gen[p.id]={temp:tv, max:mv}; }
+      else if(state.gen) delete state.gen[p.id];
+    }
   });
   state.systemPrompt=els.systemPromptInput.value;
   saveState(); closeSettings();
@@ -920,6 +965,55 @@ document.getElementById("imageFile").addEventListener("change",function(e){
 els.composerInput.addEventListener("paste",function(e){
   var items=(e.clipboardData&&e.clipboardData.items)||[];
   for(var i=0;i<items.length;i++){ if(items[i].type && items[i].type.indexOf("image/")===0){ addImageFile(items[i].getAsFile()); } }
+});
+
+/* ---------- Find in chat ---------- */
+function findMatches(messages, query){
+  var q=(query||"").trim().toLowerCase(); if(!q) return [];
+  var out=[];
+  (messages||[]).forEach(function(m,i){ if(m.content && m.content.toLowerCase().indexOf(q)!==-1) out.push(i); });
+  return out;
+}
+var findState={indexes:[], pos:-1};
+var findbar=document.getElementById("findbar"), findInput=document.getElementById("findInput"), findCount=document.getElementById("findCount");
+function clearFindMarks(){
+  var marked=els.messagesInner.querySelectorAll(".find-hit,.find-current");
+  for(var i=0;i<marked.length;i++) marked[i].classList.remove("find-hit","find-current");
+}
+function applyFind(jumpFirst){
+  clearFindMarks();
+  var chat=currentChat();
+  findState.indexes= chat? findMatches(chat.messages, findInput.value) : [];
+  findState.pos= findState.indexes.length? 0 : -1;
+  findState.indexes.forEach(function(mi){
+    var el=els.messagesInner.querySelector("[data-mi=\""+mi+"\"]");
+    if(el) el.classList.add("find-hit");
+  });
+  if(findState.indexes.length && jumpFirst) markCurrentFind();
+  else findCount.textContent= findInput.value.trim()? (findState.indexes.length? "0 / "+findState.indexes.length : "No matches") : "";
+}
+function markCurrentFind(){
+  var prev=els.messagesInner.querySelector(".find-current"); if(prev) prev.classList.remove("find-current");
+  var mi=findState.indexes[findState.pos];
+  var el=els.messagesInner.querySelector("[data-mi=\""+mi+"\"]");
+  if(el){ el.classList.add("find-current"); el.scrollIntoView({block:"center", behavior:"smooth"}); }
+  findCount.textContent=(findState.pos+1)+" / "+findState.indexes.length;
+}
+function stepFind(dir){
+  if(!findState.indexes.length){ applyFind(false); return; }
+  findState.pos=(findState.pos+dir+findState.indexes.length)%findState.indexes.length;
+  markCurrentFind();
+}
+function openFind(){ findbar.classList.add("open"); findInput.focus(); if(findInput.value) applyFind(true); }
+function closeFind(){ findbar.classList.remove("open"); clearFindMarks(); findCount.textContent=""; findState={indexes:[], pos:-1}; }
+document.getElementById("findBtn").addEventListener("click",function(){ findbar.classList.contains("open")? closeFind() : openFind(); });
+document.getElementById("findClose").addEventListener("click",closeFind);
+document.getElementById("findNext").addEventListener("click",function(){ stepFind(1); });
+document.getElementById("findPrev").addEventListener("click",function(){ stepFind(-1); });
+findInput.addEventListener("input",function(){ applyFind(true); });
+findInput.addEventListener("keydown",function(e){
+  if(e.key==="Enter"){ e.preventDefault(); stepFind(e.shiftKey? -1 : 1); }
+  if(e.key==="Escape"){ closeFind(); }
 });
 
 /* ---------- Voice input (Web Speech API, where the browser offers it) ---------- */
@@ -1064,14 +1158,23 @@ function streamReply(chat, p, opts){
   var streamUsage=null; var streamError=null;
   var request;
   if(p.style==="anthropic"){
-    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:useModel,max_tokens:4096,system:chat.systemPrompt||undefined,messages:coalesceRoles(history),stream:true})});
+    var sysParts=[]; if(state.systemPrompt) sysParts.push(state.systemPrompt); if(chat.systemPrompt) sysParts.push(chat.systemPrompt);
+    var abody={model:useModel,max_tokens:4096,system:sysParts.length? sysParts.join("\n\n") : undefined,messages:coalesceRoles(history),stream:true};
+    var gpA=genParams(p.id);
+    if(gpA.temperature!==undefined) abody.temperature=gpA.temperature;
+    if(gpA.max_tokens!==undefined) abody.max_tokens=gpA.max_tokens;
+    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(abody)});
   } else {
     var msgs2=[]; if(chat.systemPrompt) msgs2.push({role:"system",content:chat.systemPrompt});
     history.forEach(function(m){msgs2.push(m);});
     var headers={"Content-Type":"application/json"}; if(key) headers["Authorization"]="Bearer "+key;
     if(p.id==="acp"){ headers["x-anymodel-chat-id"]=chat.id; }
     if(p.id==="openrouter"){ headers["HTTP-Referer"]=location.origin; headers["X-Title"]="AnyModel Chat"; }
-    request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify({model:useModel,messages:msgs2,stream:true,stream_options:{include_usage:true}})});
+    var obody={model:useModel,messages:msgs2,stream:true,stream_options:{include_usage:true}};
+    var gpO=genParams(p.id);
+    if(gpO.temperature!==undefined) obody.temperature=gpO.temperature;
+    if(gpO.max_tokens!==undefined) obody.max_tokens=gpO.max_tokens;
+    request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify(obody)});
   }
   request.then(function(res){
     if(!res.ok){ return res.text().then(function(t){ throw new Error(extractError(t)||("HTTP "+res.status)); }); }

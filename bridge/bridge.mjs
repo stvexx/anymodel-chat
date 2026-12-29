@@ -46,6 +46,14 @@ const BRIDGE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.BRIDGE_PORT || 8799);
 const HOST = process.env.BRIDGE_HOST || '127.0.0.1';
 const TOKEN = process.env.BRIDGE_TOKEN || '';
+// Optional request log: BRIDGE_LOG=<path> appends one JSON line per chat
+// request (timestamp, model, chat, stream, duration, status). Message
+// contents are never logged.
+const LOG_FILE = process.env.BRIDGE_LOG || '';
+function logEvent(obj) {
+  if (!LOG_FILE) return;
+  try { fs.appendFileSync(LOG_FILE, JSON.stringify({ ts: new Date().toISOString(), ...obj }) + '\n'); } catch {}
+}
 const TIMEOUT_MS = Number(process.env.BRIDGE_TIMEOUT_MS || 120_000);
 const IDLE_MS = Number(process.env.BRIDGE_SESSION_IDLE_MS || 30 * 60 * 1000);
 const MAX_SESSIONS = Number(process.env.BRIDGE_MAX_SESSIONS || 8);
@@ -636,6 +644,7 @@ const server = http.createServer(async (req, res) => {
       const { entry } = getOrCreateSession(model, chatInfo);
 
       const stream = payload.stream !== false; // app sends stream:true; default to streaming
+      const t0 = Date.now();
       const id = `chatcmpl-${Date.now().toString(36)}`;
       const created = Math.floor(Date.now() / 1000);
 
@@ -670,8 +679,10 @@ const server = http.createServer(async (req, res) => {
           sendChunk(chunk({}, 'stop'));
           res.write('data: [DONE]\n\n');
           res.end();
+          logEvent({ model, chat: entry.chatId.slice(0, 12), stream: true, ms: Date.now() - t0, status: 'ok' });
         } catch (e) {
           finished = true;
+          logEvent({ model, chat: entry.chatId.slice(0, 12), stream: true, ms: Date.now() - t0, status: 'error', error: e.message });
           // Stream already started: report the error as an SSE error event, then close.
           if (!res.destroyed && !res.writableEnded) {
             res.write(`data: ${JSON.stringify({ error: { message: e.message, type: 'bridge_error' } })}\n\n`);
@@ -684,6 +695,7 @@ const server = http.createServer(async (req, res) => {
         try {
           await runChat(entry, agent, messages, text => { full += text; });
           finished = true;
+          logEvent({ model, chat: entry.chatId.slice(0, 12), stream: false, ms: Date.now() - t0, status: 'ok' });
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
             id, object: 'chat.completion', created, model,
@@ -692,6 +704,7 @@ const server = http.createServer(async (req, res) => {
           }));
         } catch (e) {
           finished = true;
+          logEvent({ model, chat: entry.chatId.slice(0, 12), stream: false, ms: Date.now() - t0, status: 'error', error: e.message });
           openAiError(res, 502, e.message);
         }
       }
@@ -719,6 +732,7 @@ server.listen(PORT, HOST, () => {
   console.log('  AnyModel Bridge v3 is running');
   console.log(`  URL:      http://${shownHost}:${PORT}/v1`);
   console.log(`  Auth:     ${TOKEN ? 'BRIDGE_TOKEN set — requests need the token as a Bearer key' : 'no token (fine on localhost; set BRIDGE_TOKEN before exposing the bridge)'}`);
+  if (LOG_FILE) console.log(`  Log:      ${LOG_FILE} (one JSON line per request; no message contents)`);
   console.log('  Persistent sessions: ON — one agent session per chat, only the');
   console.log('  newest message is sent each turn. Sessions idle out after');
   console.log(`  ${Math.round(IDLE_MS / 60000)} min; at most ${MAX_SESSIONS} are kept (least recently used evicted).`);

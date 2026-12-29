@@ -82,7 +82,8 @@ async function main() {
     },
   }, null, 2));
 
-  let proc = startBridge(tmp, {});
+  const logPath = path.join(tmp, 'bridge-log.jsonl');
+  let proc = startBridge(tmp, { BRIDGE_LOG: logPath });
   try {
     await waitForHealth(proc);
 
@@ -201,6 +202,12 @@ async function main() {
     check('wrong token -> 401', badTok.status === 401, String(badTok.status));
     const okTok = await chat({ token: 'sekrit', chatId: 'test-chat-T', messages: [{ role: 'user', content: 'Token hello' }] });
     check('right token -> chat works', okTok.status === 200 && okTok.text.includes('MOCK-REPLY'), `${okTok.status} ${okTok.text.slice(0, 120)}`);
+
+    console.log('— request log (BRIDGE_LOG) —');
+    const logLines = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    check('log has ok entries for the chats so far', logLines.length >= 5 && logLines.every(l => l.status === 'ok' && typeof l.ms === 'number' && l.ts), `${logLines.length} lines`);
+    check('log records the model and stream flag', logLines.some(l => l.model === 'mock' && l.stream === true));
+    check('log never contains message contents', !fs.readFileSync(logPath, 'utf8').includes('A first question'));
 
     console.log('— graceful shutdown —');
     const startsNow = mockLog(tmp).filter(e => e.type === 'start');

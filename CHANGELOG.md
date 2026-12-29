@@ -1,5 +1,20 @@
 # AnyModel Chat — changelog
 
+## v3.4 — 30 December 2026
+
+- **Generation controls**: optional Temperature and Max tokens per
+  provider in Settings (blank = provider default; applied to both the
+  OpenAI-style and Anthropic request shapes).
+- **Find in chat**: chatbar → Find highlights matching messages and
+  jumps between them (Enter / Shift+Enter, Esc closes).
+- **Fix**: Anthropic chats now receive the global system prompt as
+  well as the per-chat one (previously only the per-chat prompt was
+  sent to Claude models).
+- Bridge: optional `BRIDGE_LOG=<path>` request log — one JSON line per
+  request (model, chat, duration, status); message contents are never
+  logged.
+- Test suites: 36 app checks + 24 bridge checks, all passing.
+
 ## v3.3 — 30 December 2026
 
 - **Prompt snippets**: a reusable-prompt library (sidebar → Prompt

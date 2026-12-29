@@ -179,5 +179,38 @@ console.log('— duplicate chat + combined export —');
     all.includes('# Deep talk') && all.includes('# Deep talk (copy)') && all.includes('\n\n---\n\n'), all.slice(0, 120));
 }
 
+console.log('— generation params —');
+{
+  sandbox.state.gen = {
+    openrouter: { temp: '0.7', max: '2000' },
+    gemini: { temp: 'abc', max: '-5' },
+    mistral: { temp: '', max: '' },
+    openai: { temp: '3', max: '100.9' },
+  };
+  check('valid temp and max pass through as numbers',
+    JSON.stringify(sandbox.genParams('openrouter')) === JSON.stringify({ temperature: 0.7, max_tokens: 2000 }),
+    JSON.stringify(sandbox.genParams('openrouter')));
+  check('garbage values are dropped', Object.keys(sandbox.genParams('gemini')).length === 0, JSON.stringify(sandbox.genParams('gemini')));
+  check('blanks mean provider default', Object.keys(sandbox.genParams('mistral')).length === 0);
+  check('out-of-range temp dropped, fractional max floored',
+    JSON.stringify(sandbox.genParams('openai')) === JSON.stringify({ max_tokens: 100 }), JSON.stringify(sandbox.genParams('openai')));
+  check('unknown provider is safe', Object.keys(sandbox.genParams('nope')).length === 0);
+}
+
+console.log('— find in chat —');
+{
+  const msgs = [
+    { role: 'user', content: 'Tell me about CATS' },
+    { role: 'assistant', content: 'Cats are great. Dogs too.' },
+    { role: 'user', content: 'and birds?' },
+    { role: 'assistant', content: 'A catbird is a bird.' },
+  ];
+  check('find is case-insensitive and returns all matching indexes',
+    JSON.stringify(sandbox.findMatches(msgs, 'cat')) === JSON.stringify([0, 1, 3]),
+    JSON.stringify(sandbox.findMatches(msgs, 'cat')));
+  check('blank query matches nothing', sandbox.findMatches(msgs, '  ').length === 0);
+  check('no match returns empty', sandbox.findMatches(msgs, 'zebra').length === 0);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
