@@ -45,6 +45,19 @@ starting (e.g. `BRIDGE_PORT=9000 node bridge.mjs`). Requests time out after
 30 minutes (`BRIDGE_SESSION_IDLE_MS`, in milliseconds) and at most 8 are
 kept at once (`BRIDGE_MAX_SESSIONS`).
 
+**v3 options:**
+
+- `BRIDGE_TOKEN` — a shared secret. When set, every API call must send it
+  as `Authorization: Bearer <token>`; in AnyModel Chat, put the token in
+  the **key field** of the "Subscriptions (ACP bridge)" provider. Leave it
+  unset for plain localhost use.
+- `BRIDGE_HOST` — the address to bind (default `127.0.0.1`). Set it only
+  for a Tailscale/VPS-style setup, and **always together with
+  `BRIDGE_TOKEN`** — the bridge prints a loud warning if it is reachable
+  beyond localhost without a token.
+- `GET /health` — unauthenticated status check: version, uptime, live
+  session count, whether auth is on.
+
 ## Connect AnyModel Chat
 
 1. Open AnyModel Chat.
@@ -52,9 +65,26 @@ kept at once (`BRIDGE_MAX_SESSIONS`).
    the app labels it as a custom provider instead, pick Custom and set the
    base URL to `http://127.0.0.1:8799/v1` — no API key is needed.)
 3. Press **Fetch models**. You should see the agents: `vibe`, `gemini`,
-   `claude`, `codex`.
+   `claude`, `codex` — plus any **model variants** (below), such as
+   `gemini-helium`.
 4. Pick one and chat. The first message to an agent can take a while —
    the agent program has to start first.
+
+## Model variants (v3)
+
+An agent entry can declare `variants`: extra model ids that start the
+same agent with additional arguments, typically pinning the underlying
+model. Variants appear in **Fetch models** next to the agents and keep
+their own separate sessions. The bridge ships with two for Gemini CLI:
+
+| Model id | Program started | Notes |
+|---|---|---|
+| `gemini-helium` | `gemini --experimental-acp -m gemini-helium` | Pins Gemini Helium. |
+| `gemini-neon` | `gemini --experimental-acp -m gemini-4-neon` | Pins Gemini 4 Neon. |
+
+If a future Gemini CLI renames its models, adjust or drop the variants in
+`bridge.config.json` (a `variants` array on the agent replaces the
+built-in one).
 
 ## How it behaves (v2: persistent sessions)
 
@@ -117,18 +147,29 @@ To change a command or add an agent, create `bridge.config.json` next to
 { "agents": { "vibe": { "command": "vibe-acp", "args": [] } } }
 ```
 
+Variants can be overridden or added the same way:
+
+```json
+{ "agents": { "gemini": { "variants": [
+  { "id": "gemini-helium", "name": "Gemini CLI · Helium", "args": ["-m", "gemini-helium"] }
+] } } }
+```
+
 ## Security — read this
 
-- The bridge listens on **localhost only** (127.0.0.1). Nothing on your
-  network or the internet can reach it.
+- By default the bridge listens on **localhost only** (127.0.0.1). Nothing
+  on your network or the internet can reach it.
 - But **any web page open in your browser can call it**, and the agent
   programs run **with your account and your permissions** — the same access
   as if you ran them yourself in a terminal. The bridge also declines all
   tool-approval requests (see above), which limits what an agent can do,
   but the agent still runs as you.
 - Practical rules: only run the bridge while you are using AnyModel Chat,
-  close it when you are done, and do not change it to listen on other
-  addresses.
+  and close it when you are done.
+- If you bind it beyond localhost (`BRIDGE_HOST`, e.g. on a VPS reached
+  over Tailscale), **always set `BRIDGE_TOKEN`**. Without the token,
+  anyone who can reach the address can spend your subscriptions and drive
+  your agent CLIs. Never publish the raw bridge port to the open internet.
 
 ## Verified on the build machine
 
@@ -204,6 +245,32 @@ signed in):
   in-session incremental step follows the same code path as seeding minus
   the history, and its first real exercise is the first signed-in
   conversation on your PC.
+
+### v3 and the automated test suite, 30 December 2026
+
+The repo now ships a **mock ACP agent** and a test runner in `tests/`
+(`node tests/run-tests.mjs`). The mock speaks just enough ACP for the
+bridge to drive it and logs every prompt it receives, which makes the
+session behaviour assertable end to end. **15/15 checks pass**, including
+the ones v2 could not prove on this machine:
+
+- ✅ First message seeds a session with exactly the flattened history.
+- ✅ **Second message on the same chat is incremental**: the mock received
+  only the new user message, on the same process and ACP session.
+- ✅ Editing history forces a reseed with the full flattened history.
+- ✅ SSE streaming delivers the reassembled reply and `[DONE]`;
+  `/sessions` reports the chat with correct request/message counts.
+- ✅ Headerless requests land on a hash-keyed fallback session.
+- ✅ A model variant (`mock-fast`) launches the agent with its extra
+  argument (`--fast` present in the recorded argv).
+- ✅ Token auth: no token → 401, wrong token → 401, right token → chat
+  works (bridge restarted with `BRIDGE_TOKEN` for this phase).
+- ✅ `/health` reports ok; unknown model still 404s.
+
+Still unverified, unchanged from v2: a real signed-in agent's replies
+(the build machine has no subscription sign-in). The mock proves the
+bridge's side of the protocol completely; the agent's side is each CLI's
+own ACP implementation.
 
 ## Start automatically with Windows
 

@@ -1,0 +1,62 @@
+# AnyModel Chat — changelog
+
+## v3 — 30 December 2026
+
+### App
+- **Message actions**: copy, edit-and-resend (for your messages), regenerate
+  and retry, and delete, on every message. Code blocks get their own Copy
+  button.
+- **Chat management**: search chats by title or content, pin chats to the
+  top, rename chats (sidebar icons or the chat bar).
+- **Images**: attach images (📎 button or paste) to a message; they are
+  downscaled on the device and sent to vision-capable models in each
+  provider's native format. ACP agents do not receive images.
+- **Token and cost tracking**: providers that report usage show real token
+  counts per reply and per chat; other API providers get a clearly marked
+  (~) estimate. A built-in price table (list prices checked December 2026)
+  turns usage into an estimated cost in the chat bar. ACP chats are marked
+  "subscription — no per-token cost".
+- **Backup**: export all chats and settings to a JSON file (API keys are
+  never included) and import it back on any device. Export a single chat
+  as Markdown.
+- **Appearance**: Auto / Light / Dark theme setting.
+- Refreshed built-in model suggestions to the December 2026 line-ups
+  (Gemini Helium/Neon/Carbon, GPT-6.3 Astra, GPT-6.2 Sol, Claude Opus /
+  Sonnet 5.5, …). "Fetch models" remains the authoritative list.
+- Ctrl/Cmd+K starts a new chat. "Delete all chats" added to settings.
+
+### Bridge v3
+- **Model variants**: an agent can declare extra model ids that launch it
+  with a pinned underlying model. Ships with `gemini-helium` and
+  `gemini-neon` (Gemini CLI with `-m …`); configurable in
+  `bridge.config.json`.
+- **Optional token auth**: set `BRIDGE_TOKEN` and every API call must
+  present it as a Bearer key (in the app: the ACP provider's key field).
+- **`BRIDGE_HOST`**: bind beyond localhost (e.g. for a Tailscale/VPS
+  setup). The bridge prints a loud warning if it is exposed without a
+  token.
+- **`GET /health`**: status, uptime, live session count.
+- **Automated tests**: `tests/` contains a mock ACP agent and a test
+  runner (`node tests/run-tests.mjs`) — 15 checks covering seeding,
+  incremental prompting, reseeding, the hash fallback, variants, SSE
+  streaming, 404s and token auth. All pass. This closes the last
+  unverified piece of the v2 design: the in-session incremental step is
+  now proven end to end against the mock agent.
+
+## v2 — 29 December 2026 (bridge)
+
+- Bridge: persistent ACP sessions — one agent process and one ACP session
+  per chat, only the newest message sent each turn, reseeding on drift,
+  30-minute idle expiry, LRU cap, self-healing after agent crashes,
+  `GET /sessions` debug view, Windows autostart kit.
+- App packaged as an installable PWA (manifest, icons, service worker)
+  and published via GitHub Pages.
+
+## v1 — 29 December 2026
+
+- Chat core: 9 provider presets (OpenRouter, Google Gemini, Mistral,
+  OpenAI, Anthropic, DeepSeek, Ollama, Custom, Subscriptions via ACP
+  bridge), streaming replies with markdown rendering, per-chat
+  provider/model memory, system prompt, keys and chats in device-local
+  storage only.
+- Bridge v1: stateless ACP translation (one agent process per message).

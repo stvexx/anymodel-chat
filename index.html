@@ -17,12 +17,18 @@
   --shadow:0 10px 30px rgba(29,33,26,.12); --radius:18px;
 }
 @media (prefers-color-scheme: dark){
-  :root{
+  :root:not([data-theme="light"]){
     --bg:#191b16; --ink:#eceee4; --muted:#a3a79b; --surface:#23251f; --surface2:#2c2e27;
     --border:#3a3d33; --primary:#6b8cff; --primary-hover:#87a2ff; --user-bg:#2a3a7a; --user-ink:#e6ebff;
     --code-bg:#0f110e; --code-ink:#eceee4; --error-bg:#3a1d1f; --error-border:#e5484d; --error-ink:#ffb4b8;
     --shadow:0 10px 30px rgba(0,0,0,.4);
   }
+}
+:root[data-theme="dark"]{
+  --bg:#191b16; --ink:#eceee4; --muted:#a3a79b; --surface:#23251f; --surface2:#2c2e27;
+  --border:#3a3d33; --primary:#6b8cff; --primary-hover:#87a2ff; --user-bg:#2a3a7a; --user-ink:#e6ebff;
+  --code-bg:#0f110e; --code-ink:#eceee4; --error-bg:#3a1d1f; --error-border:#e5484d; --error-ink:#ffb4b8;
+  --shadow:0 10px 30px rgba(0,0,0,.4);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -36,18 +42,23 @@ a{color:var(--primary)}
 .brand{display:flex;align-items:center;gap:10px;padding:16px 16px 10px}
 .brand-name{font-weight:700;font-size:18px;letter-spacing:-.02em}
 .brand-sub{font-size:12px;color:var(--muted);line-height:1.3}
-.new-chat-btn{margin:8px 12px 12px;background:var(--primary);color:#fff;border:0;border-radius:999px;padding:11px 16px;font-weight:600;width:calc(100% - 24px)}
+.new-chat-btn{margin:8px 12px 6px;background:var(--primary);color:#fff;border:0;border-radius:999px;padding:11px 16px;font-weight:600;width:calc(100% - 24px)}
 .new-chat-btn:hover{background:var(--primary-hover)}
+.chat-search{margin:4px 12px 10px;width:calc(100% - 24px);min-height:38px;border:1px solid var(--border);border-radius:999px;background:var(--surface);padding:7px 13px;font-size:14px}
 .chat-list{flex:1;overflow-y:auto;padding:0 8px 12px;display:flex;flex-direction:column;gap:4px}
-.chat-item{display:flex;align-items:center;gap:6px;padding:10px 10px;border-radius:12px;cursor:pointer;border:1px solid transparent}
+.chat-item{display:flex;align-items:center;gap:4px;padding:8px 8px;border-radius:12px;cursor:pointer;border:1px solid transparent}
 .chat-item:hover{background:var(--surface2)}
 .chat-item.active{background:var(--surface2);border-color:var(--border)}
 .chat-item-main{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:36px}
 .chat-item-title{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-item-meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-del{flex:0 0 auto;width:36px;height:36px;min-height:36px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:16px;line-height:1;display:grid;place-items:center}
-.sidebar-foot{padding:12px;border-top:1px solid var(--border)}
+.icon-btn{flex:0 0 auto;width:32px;height:32px;min-height:32px;border-radius:999px;border:1px solid transparent;background:transparent;font-size:14px;line-height:1;display:grid;place-items:center;color:var(--muted);padding:0}
+.icon-btn:hover{border-color:var(--border);background:var(--surface)}
+.icon-btn.on{color:var(--primary)}
+.sidebar-foot{padding:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
 .sidebar-foot button{width:100%;border-radius:999px;border:1px solid var(--border);background:var(--surface);padding:10px 14px;font-weight:600}
+.foot-row{display:flex;gap:8px}
+.foot-row button{flex:1;font-weight:500;font-size:13.5px;padding:8px 8px}
 .scrim{display:none}
 /* Main */
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -61,33 +72,61 @@ a{color:var(--primary)}
 .fetch-status{width:100%;font-size:13px;color:var(--muted);min-height:0}
 .fetch-status.error{color:var(--error-border)}
 .fetch-status.ok{color:#1a7a3a}
+/* Chat bar */
+.chatbar{display:none;align-items:center;gap:8px;padding:7px 14px;background:var(--bg);border-bottom:1px solid var(--border);font-size:13px}
+.chatbar.show{display:flex}
+.chatbar-title{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%}
+.chatbar-meta{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.chatbar button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:5px 11px;min-height:32px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .messages{flex:1;overflow-y:auto;padding:18px 14px 10px}
 .messages-inner{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .empty{max-width:620px;margin:8vh auto 0;text-align:center;padding:28px 22px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
 .empty h1{font-size:24px;margin:0 0 8px;letter-spacing:-.02em}
 .empty p{color:var(--muted);line-height:1.55;margin:8px 0}
 .empty .providers-line{font-size:13px}
-.msg-user{align-self:flex-end;max-width:82%;background:var(--user-bg);color:var(--user-ink);padding:11px 14px;border-radius:18px 18px 4px 18px;white-space:pre-wrap;word-break:break-word;line-height:1.5;font-size:15px}
-.msg-assistant{align-self:flex-start;max-width:92%;width:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px 18px 18px 4px;padding:12px 14px;line-height:1.6;font-size:15px;word-break:break-word}
+.msg-wrap{display:flex;flex-direction:column}
+.msg-wrap.user{align-items:flex-end}
+.msg-wrap.assistant,.msg-wrap.error{align-items:flex-start}
+.msg-user{max-width:82%;background:var(--user-bg);color:var(--user-ink);padding:11px 14px;border-radius:18px 18px 4px 18px;white-space:pre-wrap;word-break:break-word;line-height:1.5;font-size:15px}
+.msg-user img.att{max-width:220px;max-height:220px;border-radius:10px;display:block;margin:0 0 8px}
+.msg-assistant{max-width:92%;background:var(--surface);border:1px solid var(--border);border-radius:18px 18px 18px 4px;padding:12px 14px;line-height:1.6;font-size:15px;word-break:break-word}
 .msg-label{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
-.msg-error{align-self:flex-start;max-width:92%;background:var(--error-bg);border:1.5px solid var(--error-border);color:var(--error-ink);border-radius:16px;padding:12px 14px;line-height:1.5;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.msg-meta{font-size:11.5px;color:var(--muted);margin-top:8px}
+.msg-error{max-width:92%;background:var(--error-bg);border:1.5px solid var(--error-border);color:var(--error-ink);border-radius:16px;padding:12px 14px;line-height:1.5;font-size:14px;white-space:pre-wrap;word-break:break-word}
 .msg-error strong{display:block;margin-bottom:4px}
+.msg-actions{display:flex;gap:2px;margin-top:3px;opacity:.55}
+.msg-wrap:hover .msg-actions,.msg-wrap:focus-within .msg-actions{opacity:1}
+.msg-actions button{border:0;background:transparent;color:var(--muted);font-size:12.5px;min-height:28px;padding:3px 8px;border-radius:8px;font-weight:600}
+.msg-actions button:hover{background:var(--surface2);color:var(--ink)}
 .msg-body p{margin:0 0 10px}.msg-body p:last-child{margin-bottom:0}
 .msg-body h1,.msg-body h2,.msg-body h3,.msg-body h4{margin:14px 0 6px;line-height:1.25}
 .msg-body h1{font-size:20px}.msg-body h2{font-size:18px}.msg-body h3{font-size:16px}
 .msg-body ul,.msg-body ol{margin:6px 0 10px;padding-left:22px}
 .msg-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--surface2);padding:2px 5px;border-radius:6px}
-.msg-body pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px;overflow-x:auto;margin:10px 0}
+.msg-body pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px;overflow-x:auto;margin:10px 0;position:relative}
 .msg-body pre code{background:transparent;color:inherit;padding:0;font-size:13px;line-height:1.5}
+.code-copy{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;font-size:11.5px;min-height:26px;padding:3px 9px;font-weight:600}
 .msg-body blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--border);color:var(--muted)}
 .typing{color:var(--muted);font-size:13px}
+.edit-box{width:100%;max-width:92%}
+.edit-box textarea{width:100%;min-height:84px;border:1.5px solid var(--primary);border-radius:14px;padding:10px 12px;resize:vertical;background:var(--surface);font-size:15px;line-height:1.45}
+.edit-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.edit-actions button{border-radius:999px;padding:7px 14px;min-height:34px;font-weight:600;font-size:13.5px}
+.edit-save{background:var(--primary);color:#fff;border:0}
+.edit-cancel{background:var(--surface);border:1px solid var(--border)}
 /* Composer */
 .composer-wrap{padding:10px 12px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:var(--bg)}
 .composer{max-width:820px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:8px;display:flex;gap:8px;align-items:flex-end;box-shadow:0 2px 10px rgba(0,0,0,.04)}
 .composer textarea{flex:1;border:0;resize:none;background:transparent;padding:10px 8px;max-height:180px;min-height:42px;line-height:1.45;outline:none;font-size:16px}
+.attach-btn{border:1px solid var(--border);background:var(--surface);border-radius:999px;width:42px;height:42px;min-height:42px;font-size:17px;line-height:1;flex:0 0 auto;padding:0}
 .send-btn{background:var(--primary);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700;min-width:76px}
 .send-btn:disabled{opacity:.5;cursor:default}
 .stop-btn{background:var(--surface);color:var(--error-border);border:1.5px solid var(--error-border);border-radius:999px;padding:10px 16px;font-weight:700;display:none}
+.pending-imgs{max-width:820px;margin:0 auto 8px;display:none;gap:8px;flex-wrap:wrap}
+.pending-imgs.show{display:flex}
+.pending-img{position:relative}
+.pending-img img{width:58px;height:58px;object-fit:cover;border-radius:10px;border:1px solid var(--border);display:block}
+.pending-img button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;min-height:22px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:13px;line-height:1;padding:0}
 .hint{max-width:820px;margin:8px auto 0;text-align:center;font-size:12.5px;color:var(--muted);line-height:1.4;padding:0 6px}
 /* Settings modal */
 .modal-overlay{position:fixed;inset:0;background:rgba(20,22,18,.5);display:none;align-items:flex-end;justify-content:center;z-index:60;padding:0}
@@ -97,7 +136,8 @@ a{color:var(--primary)}
 .modal h2{margin:0 0 4px;font-size:20px}
 .modal .sub{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 14px}
 .key-note{display:none;background:#fff8d6;border:1px solid #e6cf4a;color:#4a3f00;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:14px;line-height:1.45}
-@media (prefers-color-scheme: dark){.key-note{background:#3a3410;color:#f8e27a;border-color:#6b5f1a}}
+:root[data-theme="dark"] .key-note{background:#3a3410;color:#f8e27a;border-color:#6b5f1a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .key-note{background:#3a3410;color:#f8e27a;border-color:#6b5f1a}}
 .key-note.show{display:block}
 .provider-card{border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px;background:var(--surface)}
 .provider-card h3{margin:0 0 2px;font-size:15px}
@@ -106,6 +146,13 @@ a{color:var(--primary)}
 .provider-card input{width:100%;min-height:42px;border:1px solid var(--border);border-radius:10px;padding:9px 11px;background:var(--surface)}
 .provider-card .note{font-size:13px;color:var(--muted);line-height:1.45;margin-top:8px}
 .modal textarea.sys{width:100%;min-height:96px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;resize:vertical;background:var(--surface)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:8px 10px;font-weight:600;min-height:38px}
+.seg button.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.set-label{display:block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
+.danger-zone{margin-top:22px;border:1px solid var(--error-border);border-radius:14px;padding:12px 14px}
+.danger-zone p{margin:0 0 8px;font-size:13.5px;color:var(--muted);line-height:1.45}
+.btn-danger{background:var(--surface);border:1.5px solid var(--error-border);color:var(--error-border);border-radius:999px;padding:9px 16px;font-weight:700}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .btn-primary{background:var(--primary);color:#fff;border:0;border-radius:999px;padding:11px 20px;font-weight:700}
 .btn-ghost{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:11px 18px;font-weight:600}
@@ -117,6 +164,7 @@ a{color:var(--primary)}
   .menu-btn{display:grid;place-items:center}
   .msg-user{max-width:90%}.msg-assistant,.msg-error{max-width:96%}
   .topbar select{max-width:150px;flex:1}
+  .chatbar-title{max-width:26%}
 }
 @media (prefers-reduced-motion: reduce){.sidebar,.scrim{transition:none}}
 </style>
@@ -130,8 +178,16 @@ a{color:var(--primary)}
       <div><div class="brand-name">AnyModel Chat</div><div class="brand-sub">Your keys, your choice of model</div></div>
     </div>
     <button class="new-chat-btn" id="newChatBtn" type="button">+ New chat</button>
+    <input class="chat-search" id="chatSearch" type="search" placeholder="Search chats…" aria-label="Search chats">
     <div class="chat-list" id="chatList"></div>
-    <div class="sidebar-foot"><button type="button" id="openSettingsBtn">Providers and keys</button></div>
+    <div class="sidebar-foot">
+      <button type="button" id="openSettingsBtn">Providers and keys</button>
+      <div class="foot-row">
+        <button type="button" id="exportAllBtn">Export backup</button>
+        <button type="button" id="importAllBtn">Import backup</button>
+        <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+      </div>
+    </div>
   </aside>
 
   <div class="main">
@@ -144,15 +200,25 @@ a{color:var(--primary)}
       <div class="fetch-status" id="fetchStatus" role="status" aria-live="polite"></div>
     </div>
 
+    <div class="chatbar" id="chatbar">
+      <span class="chatbar-title" id="chatbarTitle"></span>
+      <span class="chatbar-meta" id="chatbarMeta"></span>
+      <button type="button" id="exportChatBtn">Export .md</button>
+      <button type="button" id="renameChatBtn">Rename</button>
+    </div>
+
     <div class="messages" id="messages"><div class="messages-inner" id="messagesInner"></div></div>
 
     <div class="composer-wrap">
+      <div class="pending-imgs" id="pendingImgs"></div>
       <form class="composer" id="composerForm">
+        <button class="attach-btn" id="attachBtn" type="button" aria-label="Attach an image">📎</button>
+        <input type="file" id="imageFile" accept="image/*" multiple style="display:none">
         <textarea id="composerInput" rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
         <button class="stop-btn" id="stopBtn" type="button">Stop</button>
         <button class="send-btn" id="sendBtn" type="submit">Send</button>
       </form>
-      <p class="hint">Your keys and chats never leave this device. Calls go straight from this device to the provider you picked.</p>
+      <p class="hint">Your keys and chats never leave this device. Calls go straight from this device to the provider you picked. Images are sent only to vision-capable models.</p>
     </div>
   </div>
 </div>
@@ -164,8 +230,18 @@ a{color:var(--primary)}
     <p class="sub">Add the API keys for the providers you want to use. Keys are saved only in this browser, on this device. Leave a provider blank if you don't use it.</p>
     <div class="key-note" id="keyNote"></div>
     <div id="providerCards"></div>
-    <label for="systemPromptInput" style="display:block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px">System prompt — applies to new chats</label>
+    <span class="set-label">Appearance</span>
+    <div class="seg" id="themeSeg">
+      <button type="button" data-theme-val="auto">Auto</button>
+      <button type="button" data-theme-val="light">Light</button>
+      <button type="button" data-theme-val="dark">Dark</button>
+    </div>
+    <label for="systemPromptInput" class="set-label">System prompt — applies to new chats</label>
     <textarea class="sys" id="systemPromptInput" placeholder="e.g. Answer briefly and in plain language."></textarea>
+    <div class="danger-zone">
+      <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
+      <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
+    </div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -175,22 +251,45 @@ a{color:var(--primary)}
 
 <script>
 var PROVIDERS = [
-  {id:"openrouter", name:"OpenRouter", base:"https://openrouter.ai/api/v1", style:"openai", keyPlaceholder:"sk-or-… — get a key at openrouter.ai", note:"One key reaches hundreds of models.", models:["openai/gpt-4o","openai/gpt-4o-mini","anthropic/claude-sonnet-4","google/gemini-2.0-flash-001","meta-llama/llama-3.3-70b-instruct","deepseek/deepseek-chat"]},
-  {id:"gemini", name:"Google Gemini", base:"https://generativelanguage.googleapis.com/v1beta/openai/", style:"openai", keyPlaceholder:"AIza… — get a key in Google AI Studio", note:"Uses Google's OpenAI-compatible endpoint; the key is sent as a Bearer token.", models:["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-pro","gemini-1.5-flash"]},
+  {id:"openrouter", name:"OpenRouter", base:"https://openrouter.ai/api/v1", style:"openai", keyPlaceholder:"sk-or-… — get a key at openrouter.ai", note:"One key reaches hundreds of models. Use Fetch models for the current list.", models:["google/gemini-helium","openai/gpt-6.3-astra","anthropic/claude-opus-5.5","openai/gpt-6.2-sol","anthropic/claude-sonnet-5.5","google/gemini-4-neon"]},
+  {id:"gemini", name:"Google Gemini", base:"https://generativelanguage.googleapis.com/v1beta/openai/", style:"openai", keyPlaceholder:"AIza… — get a key in Google AI Studio", note:"Uses Google's OpenAI-compatible endpoint; the key is sent as a Bearer token.", models:["gemini-helium","gemini-4-neon","gemini-4-carbon","gemini-2.5-pro","gemini-2.5-flash"]},
   {id:"mistral", name:"Mistral", base:"https://api.mistral.ai/v1", style:"openai", keyPlaceholder:"Mistral API key from La Plateforme", note:"This takes a Mistral API key from La Plateforme; a Mistral Vibe subscription is not an API key.", models:["mistral-large-latest","mistral-medium-latest","mistral-small-latest","open-mistral-nemo"]},
-  {id:"openai", name:"OpenAI (ChatGPT models)", base:"https://api.openai.com/v1", style:"openai", keyPlaceholder:"sk-… — get a key at platform.openai.com", note:"", models:["gpt-4o","gpt-4o-mini","gpt-4.1","gpt-4.1-mini","o4-mini"]},
-  {id:"anthropic", name:"Anthropic (Claude)", base:"https://api.anthropic.com/v1", style:"anthropic", keyPlaceholder:"sk-ant-… — get a key at console.anthropic.com", note:"", models:["claude-sonnet-4-20250514","claude-3-7-sonnet-20250224","claude-3-5-sonnet-20241022","claude-3-5-haiku-20241022"]},
+  {id:"openai", name:"OpenAI (ChatGPT models)", base:"https://api.openai.com/v1", style:"openai", keyPlaceholder:"sk-… — get a key at platform.openai.com", note:"", models:["gpt-6.3-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-4o","gpt-4o-mini"]},
+  {id:"anthropic", name:"Anthropic (Claude)", base:"https://api.anthropic.com/v1", style:"anthropic", keyPlaceholder:"sk-ant-… — get a key at console.anthropic.com", note:"", models:["claude-opus-5.5","claude-sonnet-5.5","claude-fable-5.2","claude-sonnet-4-20250514"]},
   {id:"deepseek", name:"DeepSeek", base:"https://api.deepseek.com/v1", style:"openai", keyPlaceholder:"sk-… — get a key at platform.deepseek.com", note:"", models:["deepseek-chat","deepseek-reasoner"]},
-  {id:"ollama", name:"Ollama (local)", base:"http://localhost:11434/v1", style:"openai", keyPlaceholder:"Optional — usually left empty", note:"The device must reach the computer running Ollama: on the same computer use localhost, on a phone use the computer's network address. Ollama must be started with OLLAMA_ORIGINS set to allow browser calls.", editableBase:true, models:["llama3.1","llama3.2","mistral","qwen2.5","phi3"]},
+  {id:"ollama", name:"Ollama (local)", base:"http://localhost:11434/v1", style:"openai", keyPlaceholder:"Optional — usually left empty", note:"The device must reach the computer running Ollama: on the same computer use localhost, on a phone use the computer's network address. Ollama must be started with OLLAMA_ORIGINS set to allow browser calls.", editableBase:true, models:["llama3.1","llama3.2","qwen2.5","mistral","phi3"]},
   {id:"custom", name:"Custom (OpenAI compatible)", base:"", style:"openai", keyPlaceholder:"Optional API key", note:"For LM Studio, a home server, or another OpenAI-compatible provider. Enter its base URL below.", editableBase:true, requiredBase:true, models:[]},
-  {id:"acp", name:"Subscriptions (ACP bridge)", base:"http://localhost:8799/v1", style:"openai", keyPlaceholder:"Optional — usually left empty", note:"Runs AI through agent CLIs signed in with your subscriptions (Mistral Vibe, Gemini CLI, Claude Code, Codex) using the Agent Client Protocol. It needs the free AnyModel Bridge program running on your computer; the models list is the agents the bridge offers, so use Fetch models after starting the bridge.", editableBase:true, models:[]}
+  {id:"acp", name:"Subscriptions (ACP bridge)", base:"http://localhost:8799/v1", style:"openai", keyPlaceholder:"Optional — the bridge token, if you set one", note:"Runs AI through agent CLIs signed in with your subscriptions (Mistral Vibe, Gemini CLI, Claude Code, Codex) using the Agent Client Protocol. It needs the free AnyModel Bridge program running on your computer; the models list is the agents (and model variants) the bridge offers, so use Fetch models after starting the bridge. If you started the bridge with BRIDGE_TOKEN, put that token in the key field. Images are not forwarded to ACP agents.", editableBase:true, models:[]}
 ];
 function providerById(id){ for(var i=0;i<PROVIDERS.length;i++) if(PROVIDERS[i].id===id) return PROVIDERS[i]; return PROVIDERS[0]; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 
+/* Indicative API prices, USD per 1M tokens (input / output), for the cost
+   estimate. List prices checked December 2026; resellers like OpenRouter
+   may differ slightly, and subscriptions (ACP) are flat-rate, not per-token. */
+var PRICES = [
+  ["gemini-helium",1.50,7.50],["gemini-4-neon",3.00,15.00],["gemini-4-carbon",4.00,20.00],["gemini-4-hydrogen",1.50,7.50],
+  ["gpt-6.3-astra",8.00,40.00],["gpt-6.2-sol",2.00,10.00],
+  ["claude-opus-5.5",4.00,20.00],["claude-sonnet-5.5",2.00,10.00],["claude-sonnet-4",3.00,15.00],
+  ["muse-wonder",4.00,20.00],["gpt-4o-mini",0.15,0.60],["gpt-4o",2.50,10.00],
+  ["deepseek-reasoner",0.55,2.19],["deepseek-chat",0.27,1.10],["mistral-large",2.00,6.00],["mistral-medium",0.40,2.00],["mistral-small",0.10,0.30]
+];
+function priceFor(model){
+  if(!model) return null;
+  var m=String(model).toLowerCase();
+  for(var i=0;i<PRICES.length;i++){ if(m.indexOf(PRICES[i][0])!==-1) return {pin:PRICES[i][1], pout:PRICES[i][2]}; }
+  return null;
+}
+function fmtTokens(n){ if(n==null) return "0"; if(n>=1000000) return (n/1000000).toFixed(2)+"M"; if(n>=1000) return (n/1000).toFixed(1)+"k"; return String(Math.round(n)); }
+function fmtCost(d){ if(!d && d!==0) return ""; if(d===0) return "$0"; if(d<0.01) return "$"+d.toFixed(4); if(d<1) return "$"+d.toFixed(3); return "$"+d.toFixed(2); }
+function msgCost(model, usage){
+  if(!usage) return null; var pr=priceFor(model); if(!pr) return null;
+  return (usage.in||0)/1000000*pr.pin + (usage.out||0)/1000000*pr.pout;
+}
+
 var defaultState = function(){
   var models={}; PROVIDERS.forEach(function(p){ models[p.id]= p.models[0]||""; });
-  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", chats:[], currentChatId:null, fetchedModels:{} };
+  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", theme:"auto", chats:[], currentChatId:null, fetchedModels:{} };
 };
 var state;
 try{ var raw=localStorage.getItem("anymodel.v1"); state = raw? JSON.parse(raw) : defaultState(); }catch(e){ state = defaultState(); }
@@ -198,18 +297,29 @@ if(!state.keys) state.keys={}; if(!state.bases) state.bases={ollama:"http://loca
 if(state.bases.acp===undefined) state.bases.acp="http://localhost:8799/v1";
 if(!state.models) state.models={}; if(!state.chats) state.chats=[]; if(!state.fetchedModels) state.fetchedModels={};
 if(typeof state.systemPrompt!=="string") state.systemPrompt="";
+if(typeof state.theme!=="string") state.theme="auto";
+state.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
 function saveState(){ try{ localStorage.setItem("anymodel.v1", JSON.stringify(state)); }catch(e){} }
 function getBase(p){ if(p.editableBase){ var b=(state.bases[p.id]||"").trim(); return b || p.base; } return p.base; }
 function getKey(p){ return (state.keys[p.id]||"").trim(); }
 function currentChat(){ for(var i=0;i<state.chats.length;i++) if(state.chats[i].id===state.currentChatId) return state.chats[i]; return null; }
+function applyTheme(){
+  var t=state.theme||"auto"; var root=document.documentElement;
+  if(t==="dark") root.setAttribute("data-theme","dark");
+  else if(t==="light") root.setAttribute("data-theme","light");
+  else root.removeAttribute("data-theme");
+}
 
 var els = {
   sidebar:document.getElementById("sidebar"), scrim:document.getElementById("scrim"),
-  chatList:document.getElementById("chatList"), providerSelect:document.getElementById("providerSelect"),
+  chatList:document.getElementById("chatList"), chatSearch:document.getElementById("chatSearch"),
+  providerSelect:document.getElementById("providerSelect"),
   modelInput:document.getElementById("modelInput"), modelList:document.getElementById("modelList"),
   fetchStatus:document.getElementById("fetchStatus"), messages:document.getElementById("messages"),
   messagesInner:document.getElementById("messagesInner"), composerInput:document.getElementById("composerInput"),
   sendBtn:document.getElementById("sendBtn"), stopBtn:document.getElementById("stopBtn"),
+  chatbar:document.getElementById("chatbar"), chatbarTitle:document.getElementById("chatbarTitle"), chatbarMeta:document.getElementById("chatbarMeta"),
+  pendingImgs:document.getElementById("pendingImgs"),
   settingsOverlay:document.getElementById("settingsOverlay"), providerCards:document.getElementById("providerCards"),
   systemPromptInput:document.getElementById("systemPromptInput"), keyNote:document.getElementById("keyNote")
 };
@@ -231,10 +341,11 @@ function renderMarkdown(src){
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     return s;
   }
+  function codeBlock(n){ return "<pre><button class='code-copy' type='button' data-code-idx='"+n+"'>Copy</button><code>"+escapeHtml(blocks[n])+"</code></pre>"; }
   for(var i=0;i<lines.length;i++){
     var line=lines[i]; var t=line.trim();
     var blockMatch = t.match(/^\u0000(\d+)\u0000$/);
-    if(blockMatch){ closeLists(); html+="<pre><code>"+escapeHtml(blocks[+blockMatch[1]])+"</code></pre>"; continue; }
+    if(blockMatch){ closeLists(); html+=codeBlock(+blockMatch[1]); continue; }
     var h = t.match(/^(#{1,4})\s+(.*)$/);
     if(h){ closeLists(); var lvl=h[1].length; html+="<h"+lvl+">"+inline(h[2])+"</h"+lvl+">"; continue; }
     if(/^&gt;\s?/.test(t)){ closeLists(); html+="<blockquote>"+inline(t.replace(/^&gt;\s?/,""))+"</blockquote>"; continue; }
@@ -246,8 +357,20 @@ function renderMarkdown(src){
     closeLists(); html+="<p>"+inline(line)+"</p>";
   }
   closeLists();
-  html = html.replace(/\u0000(\d+)\u0000/g, function(m,n){ return "</p><pre><code>"+escapeHtml(blocks[+n])+"</code></pre><p>"; });
+  html = html.replace(/\u0000(\d+)\u0000/g, function(m,n){ return "</p>"+codeBlock(+n)+"<p>"; });
+  html = html.replace(/<p><\/p>/g,"");
   return html;
+}
+
+/* ---------- Clipboard helper ---------- */
+function copyText(text, btn){
+  function done(){ if(btn){ var old=btn.textContent; btn.textContent="Copied"; setTimeout(function(){ btn.textContent=old; },1200); } }
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(); }); }
+  else fallback();
+  function fallback(){
+    var ta=document.createElement("textarea"); ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done();
+  }
 }
 
 /* ---------- Rendering ---------- */
@@ -268,44 +391,130 @@ function syncTopBar(){
   renderModelList(pid);
   els.modelInput.value = chat? (chat.model||"") : (state.models[pid]||"");
 }
+function chatMatchesSearch(chat, q){
+  if(!q) return true;
+  if((chat.title||"").toLowerCase().indexOf(q)!==-1) return true;
+  for(var i=0;i<chat.messages.length;i++){ if((chat.messages[i].content||"").toLowerCase().indexOf(q)!==-1) return true; }
+  return false;
+}
 function renderChatList(){
   els.chatList.innerHTML="";
+  var q=(els.chatSearch.value||"").trim().toLowerCase();
+  var shown = state.chats.filter(function(c){ return chatMatchesSearch(c,q); });
+  shown.sort(function(a,b){ var pa=a.pinned?0:1, pb=b.pinned?0:1; return pa-pb; });
   if(!state.chats.length){ var d=document.createElement("div"); d.style.cssText="padding:10px;color:var(--muted);font-size:13px;line-height:1.5"; d.textContent="No chats yet. Start a new chat to begin."; els.chatList.appendChild(d); return; }
-  state.chats.forEach(function(chat){
+  if(!shown.length){ var d2=document.createElement("div"); d2.style.cssText="padding:10px;color:var(--muted);font-size:13px;line-height:1.5"; d2.textContent="No chats match your search."; els.chatList.appendChild(d2); return; }
+  shown.forEach(function(chat){
     var item=document.createElement("div"); item.className="chat-item"+(chat.id===state.currentChatId?" active":"");
     var main=document.createElement("button"); main.type="button"; main.className="chat-item-main";
-    var title=document.createElement("div"); title.className="chat-item-title"; title.textContent=chat.title||"New chat";
+    var title=document.createElement("div"); title.className="chat-item-title"; title.textContent=(chat.pinned?"📌 ":"")+(chat.title||"New chat");
     var meta=document.createElement("div"); meta.className="chat-item-meta"; meta.textContent=providerById(chat.provider).name+(chat.model?" · "+chat.model:"");
     main.appendChild(title); main.appendChild(meta);
     main.addEventListener("click",function(){ selectChat(chat.id); closeSidebarMobile(); });
-    var del=document.createElement("button"); del.type="button"; del.className="chat-del"; del.textContent="×"; del.setAttribute("aria-label","Delete chat");
+    var pin=document.createElement("button"); pin.type="button"; pin.className="icon-btn"+(chat.pinned?" on":""); pin.textContent="📌"; pin.title=chat.pinned?"Unpin chat":"Pin chat"; pin.setAttribute("aria-label",pin.title);
+    pin.addEventListener("click",function(ev){ ev.stopPropagation(); chat.pinned=!chat.pinned; saveState(); renderChatList(); });
+    var ren=document.createElement("button"); ren.type="button"; ren.className="icon-btn"; ren.textContent="✎"; ren.title="Rename chat"; ren.setAttribute("aria-label","Rename chat");
+    ren.addEventListener("click",function(ev){ ev.stopPropagation(); renameChat(chat); });
+    var del=document.createElement("button"); del.type="button"; del.className="icon-btn"; del.textContent="×"; del.title="Delete chat"; del.setAttribute("aria-label","Delete chat");
     del.addEventListener("click",function(ev){ ev.stopPropagation(); deleteChat(chat.id); });
-    item.appendChild(main); item.appendChild(del);
+    item.appendChild(main); item.appendChild(pin); item.appendChild(ren); item.appendChild(del);
     els.chatList.appendChild(item);
   });
+}
+function renameChat(chat){
+  var name=prompt("Rename chat", chat.title||"");
+  if(name===null) return; name=name.trim(); if(!name) return;
+  chat.title=name; saveState(); renderChatList(); renderChatBar();
+}
+function renderChatBar(){
+  var chat=currentChat();
+  if(!chat || !chat.messages.length){ els.chatbar.classList.remove("show"); return; }
+  els.chatbar.classList.add("show");
+  els.chatbarTitle.textContent=chat.title||"New chat";
+  var t=chat.totals||{tin:0,tout:0,est:false};
+  var parts=[];
+  if(chat.provider==="acp") parts.push("subscription — no per-token cost");
+  else if(t.tin||t.tout){
+    var s=fmtTokens(t.tin)+" in · "+fmtTokens(t.tout)+" out";
+    var c=msgCost(chat.model,{in:t.tin,out:t.tout});
+    if(c!=null) s+=" · "+(t.est?"~":"")+fmtCost(c);
+    else if(t.est) s="~"+s;
+    parts.push(s);
+  }
+  els.chatbarMeta.textContent=parts.join(" ");
+}
+function actionBtn(label, title, fn){
+  var b=document.createElement("button"); b.type="button"; b.textContent=label; b.title=title;
+  b.addEventListener("click",function(){ fn(b); });
+  return b;
 }
 function renderMessages(){
   var chat=currentChat(); els.messagesInner.innerHTML="";
   if(!chat || !chat.messages.length){
     var empty=document.createElement("div"); empty.className="empty";
-    empty.innerHTML="<h1>Chat with any model</h1><p>Pick a provider and model above, add its API key under <strong>Providers and keys</strong>, then write below. OpenRouter is the easiest start — one key reaches hundreds of models.</p><p class='providers-line'>OpenRouter · Google Gemini · Mistral · OpenAI · Anthropic · DeepSeek · Ollama (local) · Custom · Subscriptions (ACP bridge)</p>";
-    els.messagesInner.appendChild(empty); return;
+    empty.innerHTML="<h1>Chat with any model</h1><p>Pick a provider and model above, add its API key under <strong>Providers and keys</strong>, then write below. OpenRouter is the easiest start — one key reaches hundreds of models.</p><p class='providers-line'>OpenRouter · Google Gemini · Mistral · OpenAI · Anthropic · DeepSeek · Ollama (local) · Custom · Subscriptions (ACP bridge)</p><p class='providers-line'>Tip: attach images with 📎, edit or regenerate any reply, and watch the token cost in the bar above the chat.</p>";
+    els.messagesInner.appendChild(empty); renderChatBar(); return;
   }
-  chat.messages.forEach(function(m){
+  chat.messages.forEach(function(m, idx){
+    var wrap=document.createElement("div");
+    wrap.className="msg-wrap "+(m.role==="user"?"user":(m.role==="error"?"error":"assistant"));
     var el=document.createElement("div");
-    if(m.role==="user"){ el.className="msg-user"; el.textContent=m.content; }
-    else if(m.role==="error"){ el.className="msg-error"; var s=document.createElement("strong"); s.textContent="Something went wrong"; el.appendChild(s); el.appendChild(document.createTextNode(m.content)); }
-    else { el.className="msg-assistant"; var lab=document.createElement("div"); lab.className="msg-label"; lab.textContent=(m.providerName||"")+(m.model?" · "+m.model:""); el.appendChild(lab); var body=document.createElement("div"); body.className="msg-body"; body.innerHTML=renderMarkdown(m.content||""); el.appendChild(body); }
-    els.messagesInner.appendChild(el);
+    if(m.role==="user"){
+      el.className="msg-user";
+      (m.images||[]).forEach(function(src){ var img=document.createElement("img"); img.className="att"; img.src=src; img.alt="Attached image"; el.appendChild(img); });
+      el.appendChild(document.createTextNode(m.content||""));
+    } else if(m.role==="error"){
+      el.className="msg-error"; var s=document.createElement("strong"); s.textContent="Something went wrong"; el.appendChild(s); el.appendChild(document.createTextNode(m.content));
+    } else {
+      el.className="msg-assistant";
+      var lab=document.createElement("div"); lab.className="msg-label"; lab.textContent=(m.providerName||"")+(m.model?" · "+m.model:""); el.appendChild(lab);
+      var body=document.createElement("div"); body.className="msg-body"; body.innerHTML=renderMarkdown(m.content||""); el.appendChild(body);
+      if(m.usage){
+        var meta=document.createElement("div"); meta.className="msg-meta";
+        var c=msgCost(m.model,m.usage);
+        meta.textContent=(m.usage.est?"~":"")+fmtTokens(m.usage.in)+" in · "+fmtTokens(m.usage.out)+" out"+(c!=null?" · "+fmtCost(c):"");
+        el.appendChild(meta);
+      }
+    }
+    wrap.appendChild(el);
+    if(!isStreaming){
+      var actions=document.createElement("div"); actions.className="msg-actions";
+      actions.appendChild(actionBtn("Copy","Copy message",function(b){ copyText(m.content||"",b); }));
+      if(m.role==="user"){
+        actions.appendChild(actionBtn("Edit","Edit and resend from here",function(){ startEditMessage(chat, idx); }));
+      }
+      if(m.role==="assistant"){
+        actions.appendChild(actionBtn("Regenerate","Regenerate this reply",function(){ regenerateAt(chat, idx); }));
+      }
+      if(m.role==="error"){
+        actions.appendChild(actionBtn("Retry","Send the last user message again",function(){ retryAfterError(chat, idx); }));
+      }
+      actions.appendChild(actionBtn("Delete","Delete this message",function(){
+        chat.messages.splice(idx,1); saveState(); renderMessages(); renderChatBar();
+      }));
+      wrap.appendChild(actions);
+    }
+    els.messagesInner.appendChild(wrap);
   });
+  /* code-block copy buttons (event delegation would fight re-renders; bind directly) */
+  var cbs=els.messagesInner.querySelectorAll(".code-copy");
+  for(var i=0;i<cbs.length;i++){
+    (function(btn){
+      btn.addEventListener("click",function(){
+        var pre=btn.parentElement; var code=pre? pre.querySelector("code"):null;
+        copyText(code? code.textContent:"", btn);
+      });
+    })(cbs[i]);
+  }
   els.messages.scrollTop=els.messages.scrollHeight;
+  renderChatBar();
 }
 function renderAll(){ renderChatList(); syncTopBar(); renderMessages(); }
 
 /* ---------- Chats ---------- */
 function createChat(){
   var pid=state.lastProvider||"openrouter";
-  var chat={id:uid(), title:"New chat", provider:pid, model:state.models[pid]||providerById(pid).models[0]||"", systemPrompt:state.systemPrompt||"", messages:[], createdAt:Date.now()};
+  var chat={id:uid(), title:"New chat", provider:pid, model:state.models[pid]||providerById(pid).models[0]||"", systemPrompt:state.systemPrompt||"", messages:[], createdAt:Date.now(), pinned:false, totals:{tin:0,tout:0,est:false}};
   state.chats.unshift(chat); state.currentChatId=chat.id; saveState(); renderAll(); els.composerInput.focus(); return chat;
 }
 function ensureChat(){ var c=currentChat(); if(!c) c=createChat(); return c; }
@@ -315,12 +524,103 @@ function deleteChat(id){
   if(state.currentChatId===id) state.currentChatId= state.chats.length? state.chats[0].id : null;
   saveState(); renderAll();
 }
+function startEditMessage(chat, idx){
+  if(isStreaming) return;
+  var m=chat.messages[idx]; if(!m || m.role!=="user") return;
+  var wraps=els.messagesInner.children;
+  var wrap=wraps[idx]; if(!wrap) return;
+  wrap.innerHTML="";
+  var box=document.createElement("div"); box.className="edit-box";
+  var ta=document.createElement("textarea"); ta.value=m.content||""; box.appendChild(ta);
+  var row=document.createElement("div"); row.className="edit-actions";
+  var cancel=document.createElement("button"); cancel.type="button"; cancel.className="edit-cancel"; cancel.textContent="Cancel";
+  cancel.addEventListener("click",function(){ renderMessages(); });
+  var save=document.createElement("button"); save.type="button"; save.className="edit-save"; save.textContent="Save and resend";
+  save.addEventListener("click",function(){
+    var v=ta.value.trim(); if(!v) return;
+    m.content=v;
+    chat.messages=chat.messages.slice(0, idx+1);
+    saveState(); renderMessages();
+    var p=providerById(chat.provider);
+    streamReply(chat, p);
+  });
+  row.appendChild(cancel); row.appendChild(save); box.appendChild(row);
+  wrap.appendChild(box); ta.focus();
+}
+function regenerateAt(chat, idx){
+  if(isStreaming) return;
+  /* Drop this assistant reply and everything after it, then re-stream. */
+  chat.messages=chat.messages.slice(0, idx);
+  saveState(); renderMessages();
+  streamReply(chat, providerById(chat.provider));
+}
+function retryAfterError(chat, idx){
+  if(isStreaming) return;
+  chat.messages.splice(idx,1);
+  saveState(); renderMessages();
+  streamReply(chat, providerById(chat.provider));
+}
 
 /* ---------- Sidebar mobile ---------- */
 function closeSidebarMobile(){ els.sidebar.classList.remove("open"); els.scrim.classList.remove("show"); }
 document.getElementById("menuBtn").addEventListener("click",function(){ els.sidebar.classList.add("open"); els.scrim.classList.add("show"); });
 els.scrim.addEventListener("click",closeSidebarMobile);
 document.getElementById("newChatBtn").addEventListener("click",function(){ createChat(); closeSidebarMobile(); });
+els.chatSearch.addEventListener("input",function(){ renderChatList(); });
+document.getElementById("renameChatBtn").addEventListener("click",function(){ var c=currentChat(); if(c) renameChat(c); });
+
+/* ---------- Export / import ---------- */
+function downloadFile(name, text, type){
+  var blob=new Blob([text],{type:type||"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); },400);
+}
+function chatToMarkdown(chat){
+  var out="# "+(chat.title||"New chat")+"\n\n_"+providerById(chat.provider).name+(chat.model?" · "+chat.model:"")+" — exported from AnyModel Chat_\n";
+  chat.messages.forEach(function(m){
+    if(m.role==="user") out+="\n## You\n\n"+(m.content||"")+((m.images&&m.images.length)?"\n\n_["+m.images.length+" image(s) attached]_":"")+"\n";
+    else if(m.role==="assistant") out+="\n## "+(m.providerName||"Assistant")+(m.model?" ("+m.model+")":"")+"\n\n"+(m.content||"")+"\n";
+  });
+  return out;
+}
+document.getElementById("exportChatBtn").addEventListener("click",function(){
+  var chat=currentChat(); if(!chat) return;
+  var name=(chat.title||"chat").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-").toLowerCase()||"chat";
+  downloadFile(name+".md", chatToMarkdown(chat), "text/markdown;charset=utf-8");
+});
+document.getElementById("exportAllBtn").addEventListener("click",function(){
+  var backup={app:"AnyModel Chat", version:3, exportedAt:new Date().toISOString(),
+    note:"API keys are NOT included in this backup.",
+    systemPrompt:state.systemPrompt, theme:state.theme, models:state.models, bases:state.bases,
+    lastProvider:state.lastProvider, fetchedModels:state.fetchedModels, chats:state.chats};
+  downloadFile("anymodel-backup.json", JSON.stringify(backup,null,2), "application/json");
+});
+document.getElementById("importAllBtn").addEventListener("click",function(){ document.getElementById("importFile").click(); });
+document.getElementById("importFile").addEventListener("change",function(e){
+  var f=e.target.files && e.target.files[0]; if(!f) return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var data=JSON.parse(String(reader.result||""));
+      if(!data || !Array.isArray(data.chats)) throw new Error("not an AnyModel backup");
+      if(!confirm("Import this backup? It replaces your current chats and settings on this device. Your API keys stay as they are.")) return;
+      state.chats=data.chats;
+      state.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
+      if(typeof data.systemPrompt==="string") state.systemPrompt=data.systemPrompt;
+      if(typeof data.theme==="string") state.theme=data.theme;
+      if(data.models) state.models=data.models;
+      if(data.bases) state.bases=data.bases;
+      if(data.lastProvider) state.lastProvider=data.lastProvider;
+      if(data.fetchedModels) state.fetchedModels=data.fetchedModels;
+      state.currentChatId= state.chats.length? state.chats[0].id : null;
+      applyTheme(); saveState(); renderAll();
+      alert("Backup imported: "+state.chats.length+" chats.");
+    }catch(err){ alert("Could not import that file: "+err.message); }
+    e.target.value="";
+  };
+  reader.readAsText(f);
+});
 
 /* ---------- Top bar ---------- */
 els.providerSelect.addEventListener("change",function(){
@@ -387,9 +687,19 @@ function openSettings(noteText){
     els.providerCards.appendChild(card);
   });
   els.systemPromptInput.value=state.systemPrompt||"";
+  syncThemeSeg();
   if(noteText){ els.keyNote.textContent=noteText; els.keyNote.classList.add("show"); } else { els.keyNote.classList.remove("show"); els.keyNote.textContent=""; }
   els.settingsOverlay.classList.add("open");
 }
+function syncThemeSeg(){
+  var btns=document.querySelectorAll("#themeSeg button");
+  for(var i=0;i<btns.length;i++){ btns[i].classList.toggle("on", btns[i].getAttribute("data-theme-val")===state.theme); }
+}
+document.getElementById("themeSeg").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  state.theme=b.getAttribute("data-theme-val")||"auto";
+  applyTheme(); syncThemeSeg(); saveState();
+});
 function closeSettings(){ els.settingsOverlay.classList.remove("open"); }
 document.getElementById("openSettingsBtn").addEventListener("click",function(){ openSettings(); closeSidebarMobile(); });
 document.getElementById("cancelSettingsBtn").addEventListener("click",closeSettings);
@@ -401,6 +711,51 @@ document.getElementById("saveSettingsBtn").addEventListener("click",function(){
   });
   state.systemPrompt=els.systemPromptInput.value;
   saveState(); closeSettings();
+});
+document.getElementById("clearChatsBtn").addEventListener("click",function(){
+  if(!confirm("Delete ALL chats on this device? Keys and settings are kept. This cannot be undone.")) return;
+  state.chats=[]; state.currentChatId=null;
+  saveState(); closeSettings(); renderAll();
+});
+
+/* ---------- Images ---------- */
+var pendingImages=[];
+function renderPendingImages(){
+  els.pendingImgs.innerHTML="";
+  els.pendingImgs.classList.toggle("show", pendingImages.length>0);
+  pendingImages.forEach(function(src, i){
+    var d=document.createElement("div"); d.className="pending-img";
+    var img=document.createElement("img"); img.src=src; img.alt="Pending attachment"; d.appendChild(img);
+    var x=document.createElement("button"); x.type="button"; x.textContent="×"; x.setAttribute("aria-label","Remove image");
+    x.addEventListener("click",function(){ pendingImages.splice(i,1); renderPendingImages(); });
+    d.appendChild(x); els.pendingImgs.appendChild(d);
+  });
+}
+function addImageFile(file){
+  if(!file || file.type.indexOf("image/")!==0) return;
+  var url=URL.createObjectURL(file);
+  var img=new Image();
+  img.onload=function(){
+    var max=1280, w=img.naturalWidth, h=img.naturalHeight;
+    var scale=Math.min(1, max/Math.max(w,h));
+    var cw=Math.max(1,Math.round(w*scale)), ch=Math.max(1,Math.round(h*scale));
+    var canvas=document.createElement("canvas"); canvas.width=cw; canvas.height=ch;
+    var ctx=canvas.getContext("2d"); ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,cw,ch); ctx.drawImage(img,0,0,cw,ch);
+    URL.revokeObjectURL(url);
+    pendingImages.push(canvas.toDataURL("image/jpeg",0.85));
+    renderPendingImages();
+  };
+  img.onerror=function(){ URL.revokeObjectURL(url); };
+  img.src=url;
+}
+document.getElementById("attachBtn").addEventListener("click",function(){ document.getElementById("imageFile").click(); });
+document.getElementById("imageFile").addEventListener("change",function(e){
+  var files=e.target.files||[]; for(var i=0;i<files.length;i++) addImageFile(files[i]);
+  e.target.value="";
+});
+els.composerInput.addEventListener("paste",function(e){
+  var items=(e.clipboardData&&e.clipboardData.items)||[];
+  for(var i=0;i<items.length;i++){ if(items[i].type && items[i].type.indexOf("image/")===0){ addImageFile(items[i].getAsFile()); } }
 });
 
 /* ---------- Sending / streaming ---------- */
@@ -417,29 +772,59 @@ function needsKey(p){ if(p.id==="ollama"||p.id==="custom"||p.id==="acp") return 
 document.getElementById("composerForm").addEventListener("submit",function(e){ e.preventDefault(); sendCurrent(); });
 els.composerInput.addEventListener("keydown",function(e){ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendCurrent(); } });
 els.composerInput.addEventListener("input",function(){ var t=els.composerInput; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,180)+"px"; });
+document.addEventListener("keydown",function(e){
+  if((e.ctrlKey||e.metaKey) && (e.key==="k"||e.key==="K")){ e.preventDefault(); createChat(); closeSidebarMobile(); }
+});
 
 function sendCurrent(){
   if(isStreaming) return;
-  var text=els.composerInput.value.trim(); if(!text) return;
+  var text=els.composerInput.value.trim();
+  if(!text && !pendingImages.length) return;
   var chat=ensureChat();
   var p=providerById(chat.provider);
   if(needsKey(p)){ openSettings(p.name+" needs an API key before you can send. Add it below, tap Save, then send again."); return; }
   if(p.id==="custom" && !getBase(p)){ openSettings("Custom needs a base URL before you can send. Add it below, tap Save, then send again."); return; }
   if(!chat.model){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); els.modelInput.focus(); return; }
-  chat.messages.push({role:"user", content:text});
-  if(chat.title==="New chat" || !chat.messages.some(function(m,i){return m.role==="user" && i<chat.messages.length-1;})){ chat.title=text.length>44? text.slice(0,44)+"…" : text; }
+  var userMsg={role:"user", content:text};
+  if(pendingImages.length) userMsg.images=pendingImages.slice();
+  chat.messages.push(userMsg);
+  if(chat.title==="New chat"){ chat.title=(text||"Image chat").length>44? (text||"Image chat").slice(0,44)+"…" : (text||"Image chat"); }
+  pendingImages=[]; renderPendingImages();
   els.composerInput.value=""; els.composerInput.style.height="auto";
   saveState(); renderChatList(); renderMessages();
   streamReply(chat, p);
 }
 
-function buildHistory(chat){
-  return chat.messages.filter(function(m){return m.role==="user"||m.role==="assistant";}).map(function(m){return {role:m.role, content:m.content};});
+function buildApiMessages(chat, style){
+  var out=[];
+  chat.messages.forEach(function(m){
+    if(m.role!=="user" && m.role!=="assistant") return;
+    var imgs=(m.role==="user" && m.images && m.images.length)? m.images : null;
+    if(!imgs){ out.push({role:m.role, content:m.content||""}); return; }
+    if(style==="anthropic"){
+      var blocks=[];
+      if(m.content) blocks.push({type:"text", text:m.content});
+      imgs.forEach(function(src){
+        var mm=src.match(/^data:([^;]+);base64,(.*)$/);
+        if(mm) blocks.push({type:"image", source:{type:"base64", media_type:mm[1], data:mm[2]}});
+      });
+      out.push({role:"user", content:blocks});
+    } else {
+      var parts=[];
+      if(m.content) parts.push({type:"text", text:m.content});
+      imgs.forEach(function(src){ parts.push({type:"image_url", image_url:{url:src}}); });
+      out.push({role:"user", content:parts});
+    }
+  });
+  return out;
 }
+function estimateTokens(text){ return Math.ceil((text||"").length/4); }
 function pushError(chat, p, msg){
   chat.messages.push({role:"error", content:p.name+": "+msg}); saveState(); renderMessages();
 }
 function streamReply(chat, p){
+  if(isStreaming) return;
+  if(!chat.model){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); return; }
   var assistantMsg={role:"assistant", content:"", providerName:p.name, model:chat.model};
   chat.messages.push(assistantMsg); saveState(); renderMessages();
   var inner=els.messagesInner; var lastEl=inner.lastElementChild;
@@ -448,20 +833,20 @@ function streamReply(chat, p){
   setStreaming(true);
   abortController=new AbortController();
   var base=getBase(p).replace(/\/+$/,""); var key=getKey(p);
-  var history=buildHistory(chat).slice(0,-0); // includes user msg; assistant placeholder not in history builder? rebuild below
-  // buildHistory uses chat.messages which now includes empty assistant — filter it out:
-  history = chat.messages.filter(function(m){return (m.role==="user"||m.role==="assistant") && m!==assistantMsg;}).map(function(m){return {role:m.role, content:m.content};});
+  var history=buildApiMessages(chat, p.style).filter(function(m){ return !(m.role==="assistant" && m.content===""); });
+  /* The placeholder assistant message has empty content and is filtered
+     out above, so history ends at the last real user message. */
+  var streamUsage=null;
   var request;
   if(p.style==="anthropic"){
-    var msgs=history.filter(function(m){return m.role==="user"||m.role==="assistant";});
-    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:chat.model,max_tokens:4096,system:chat.systemPrompt||undefined,messages:msgs,stream:true})});
+    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:chat.model,max_tokens:4096,system:chat.systemPrompt||undefined,messages:history,stream:true})});
   } else {
     var msgs2=[]; if(chat.systemPrompt) msgs2.push({role:"system",content:chat.systemPrompt});
     history.forEach(function(m){msgs2.push(m);});
     var headers={"Content-Type":"application/json"}; if(key) headers["Authorization"]="Bearer "+key;
     if(p.id==="acp"){ headers["x-anymodel-chat-id"]=chat.id; }
     if(p.id==="openrouter"){ headers["HTTP-Referer"]=location.origin; headers["X-Title"]="AnyModel Chat"; }
-    request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify({model:chat.model,messages:msgs2,stream:true})});
+    request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify({model:chat.model,messages:msgs2,stream:true,stream_options:{include_usage:true}})});
   }
   request.then(function(res){
     if(!res.ok){ return res.text().then(function(t){ throw new Error(extractError(t)||("HTTP "+res.status)); }); }
@@ -477,10 +862,20 @@ function streamReply(chat, p){
           var delta="";
           if(p.style==="anthropic"){
             if(line.indexOf("data:")!==0) return; var payload=line.slice(5).trim(); if(!payload||payload==="[DONE]") return;
-            try{ var j=JSON.parse(payload); if(j.type==="content_block_delta" && j.delta && typeof j.delta.text==="string") delta=j.delta.text; if(j.type==="error" && j.error) throw new Error(j.error.message||"Stream error"); }catch(e){ if(e.message && e.message!=="Unexpected end of JSON input") { /* ignore partial */ } }
+            try{
+              var j=JSON.parse(payload);
+              if(j.type==="content_block_delta" && j.delta && typeof j.delta.text==="string") delta=j.delta.text;
+              if(j.type==="message_start" && j.message && j.message.usage){ streamUsage={in:j.message.usage.input_tokens||0, out:j.message.usage.output_tokens||0}; }
+              if(j.type==="message_delta" && j.usage){ if(!streamUsage) streamUsage={in:0,out:0}; streamUsage.out=j.usage.output_tokens||streamUsage.out; }
+              if(j.type==="error" && j.error) throw new Error(j.error.message||"Stream error");
+            }catch(e){ if(e.message && e.message!=="Unexpected end of JSON input") { /* ignore partial */ } }
           } else {
             if(line.indexOf("data:")!==0) return; var payload2=line.slice(5).trim(); if(payload2==="[DONE]") return; if(!payload2) return;
-            try{ var j2=JSON.parse(payload2); if(j2.choices && j2.choices[0] && j2.choices[0].delta && typeof j2.choices[0].delta.content==="string") delta=j2.choices[0].delta.content; }catch(e){}
+            try{
+              var j2=JSON.parse(payload2);
+              if(j2.choices && j2.choices[0] && j2.choices[0].delta && typeof j2.choices[0].delta.content==="string") delta=j2.choices[0].delta.content;
+              if(j2.usage){ streamUsage={in:j2.usage.prompt_tokens||0, out:j2.usage.completion_tokens||0}; }
+            }catch(e){}
           }
           if(delta){ gotAny=true; assistantMsg.content+=delta; if(bodyEl) bodyEl.innerHTML=renderMarkdown(assistantMsg.content); els.messages.scrollTop=els.messages.scrollHeight; }
         });
@@ -488,12 +883,27 @@ function streamReply(chat, p){
       });
     }
     function finishStream(){
-      if(!gotAny && !assistantMsg.content){ chat.messages=chat.messages.filter(function(m){return m!==assistantMsg;}); pushError(chat,p,"The provider returned an empty reply. Check the model name and try again."); }
-      else { saveState(); renderMessages(); }
       setStreaming(false); abortController=null;
+      if(!gotAny && !assistantMsg.content){ chat.messages=chat.messages.filter(function(m){return m!==assistantMsg;}); pushError(chat,p,"The provider returned an empty reply. Check the model name and try again."); }
+      else {
+        if(!chat.totals) chat.totals={tin:0,tout:0,est:false};
+        if(streamUsage && (streamUsage.in||streamUsage.out)){
+          assistantMsg.usage={in:streamUsage.in, out:streamUsage.out};
+        } else if(p.id!=="acp"){
+          var inChars=0;
+          history.forEach(function(m){ inChars+= (typeof m.content==="string"? m.content.length : JSON.stringify(m.content).length); });
+          assistantMsg.usage={in:Math.ceil(inChars/4), out:estimateTokens(assistantMsg.content), est:true};
+        }
+        if(assistantMsg.usage){
+          chat.totals.tin+=assistantMsg.usage.in||0; chat.totals.tout+=assistantMsg.usage.out||0;
+          if(assistantMsg.usage.est) chat.totals.est=true;
+        }
+        saveState(); renderMessages();
+      }
     }
     return pump();
   }).catch(function(err){
+    setStreaming(false);
     chat.messages=chat.messages.filter(function(m){return m!==assistantMsg || assistantMsg.content;});
     if(err.name==="AbortError"){
       if(assistantMsg.content){ saveState(); renderMessages(); } else { chat.messages=chat.messages.filter(function(m){return m!==assistantMsg;}); saveState(); renderMessages(); }
@@ -508,6 +918,7 @@ function streamReply(chat, p){
 
 /* ---------- Init ---------- */
 try{ if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(function(){}); } }catch(e){}
+applyTheme();
 renderProviderSelect();
 if(!state.chats.length){ createChat(); } else { if(!state.currentChatId || !currentChat()) state.currentChatId=state.chats[0].id; renderAll(); }
 saveState();

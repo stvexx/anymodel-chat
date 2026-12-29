@@ -20,10 +20,19 @@
 // first message would collide under the fallback — the header is the
 // precise mechanism).
 //
-// SECURITY: the bridge binds to localhost only, but any web page open in
-// your browser can call it, and the agent CLIs run with YOUR permissions
-// (they can read files and run commands in the session working directory).
-// Only run the bridge while you are using it, and close it afterwards.
+// v3 additions: optional shared-token auth (BRIDGE_TOKEN), configurable
+// bind host (BRIDGE_HOST, for Tailscale/VPS use — only together with a
+// token), a /health endpoint, and per-agent MODEL VARIANTS: an agent may
+// declare extra model ids that launch it with extra arguments (e.g. a
+// specific underlying model), so the app can pick models, not just agents.
+//
+// SECURITY: the bridge binds to localhost only by default, but any web
+// page open in your browser can call it, and the agent CLIs run with YOUR
+// permissions (they can read files and run commands in the session working
+// directory). Only run the bridge while you are using it, and close it
+// afterwards. If you bind it beyond localhost (BRIDGE_HOST), ALWAYS set
+// BRIDGE_TOKEN as well; anyone who can reach the bridge without the token
+// can spend your subscriptions.
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -35,9 +44,12 @@ import { fileURLToPath } from 'node:url';
 
 const BRIDGE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.BRIDGE_PORT || 8799);
+const HOST = process.env.BRIDGE_HOST || '127.0.0.1';
+const TOKEN = process.env.BRIDGE_TOKEN || '';
 const TIMEOUT_MS = Number(process.env.BRIDGE_TIMEOUT_MS || 120_000);
 const IDLE_MS = Number(process.env.BRIDGE_SESSION_IDLE_MS || 30 * 60 * 1000);
 const MAX_SESSIONS = Number(process.env.BRIDGE_MAX_SESSIONS || 8);
+const STARTED_AT = Date.now();
 
 // ---------------------------------------------------------------------------
 // Agent registry. Override or extend via bridge.config.json next to this
@@ -60,6 +72,14 @@ const DEFAULT_AGENTS = {
     command: 'gemini',
     args: ['--experimental-acp'],
     verified: false, // Gemini CLI not installed on the build machine
+    // Model variants: extra ids in /v1/models that launch the same agent
+    // with a pinned underlying model (Gemini CLI's -m flag). The ids are
+    // the Gemini API model identifiers; if a future CLI renames them,
+    // adjust or remove them in bridge.config.json.
+    variants: [
+      { id: 'gemini-helium', name: 'Gemini CLI · Helium', args: ['-m', 'gemini-helium'] },
+      { id: 'gemini-neon', name: 'Gemini CLI · Neon', args: ['-m', 'gemini-4-neon'] },
+    ],
   },
   claude: {
     name: 'Claude Code (subscription)',
@@ -92,6 +112,23 @@ function loadAgents() {
   return agents;
 }
 const AGENTS = loadAgents();
+
+// Resolved model table: model id (what the app sends) -> spawn definition.
+// A base agent id maps to itself; each declared variant maps to its agent
+// with the variant's extra args appended. Sessions are keyed by model id,
+// so two variants of one agent keep separate sessions (their underlying
+// model differs, so their context must not mix).
+const MODELS = {};
+for (const [id, a] of Object.entries(AGENTS)) {
+  MODELS[id] = { modelId: id, agentId: id, name: a.name || id, command: a.command, args: [...(a.args || [])] };
+  for (const v of a.variants || []) {
+    if (!v || !v.id || MODELS[v.id]) continue;
+    MODELS[v.id] = {
+      modelId: v.id, agentId: id, name: v.name || v.id,
+      command: a.command, args: [...(a.args || []), ...(v.args || [])],
+    };
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -381,7 +418,7 @@ async function ensureClient(entry, agent) {
     await client.request('initialize', {
       protocolVersion: 1,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-      clientInfo: { name: 'AnyModel Bridge', version: '2.0.0' },
+      clientInfo: { name: 'AnyModel Bridge', version: '3.0.0' },
     });
   } catch (e) {
     if (entry.client === client) entry.client = null;
@@ -506,16 +543,36 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('AnyModel Bridge is running. Models: GET /v1/models, Chat: POST /v1/chat/completions, Sessions: GET /sessions\n');
+    res.end('AnyModel Bridge is running. Models: GET /v1/models, Chat: POST /v1/chat/completions, Sessions: GET /sessions, Health: GET /health\n');
     return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      status: 'ok', version: '3.0.0',
+      uptime_s: Math.round((Date.now() - STARTED_AT) / 1000),
+      sessions: sessions.size, auth: TOKEN ? 'token' : 'none',
+    }));
+    return;
+  }
+
+  // Token auth (when BRIDGE_TOKEN is set): everything except / and /health
+  // needs the shared token as a Bearer credential. The app sends the ACP
+  // provider's key field as its Bearer token, so the token goes there.
+  if (TOKEN && (url.pathname.startsWith('/v1/') || url.pathname === '/sessions')) {
+    const auth = String(req.headers['authorization'] || '');
+    if (auth !== `Bearer ${TOKEN}`) {
+      return openAiError(res, 401, 'Missing or wrong bridge token. Set the AnyModel Bridge token as the API key of the Subscriptions (ACP bridge) provider in the app.');
+    }
   }
 
   if (req.method === 'GET' && url.pathname === '/v1/models') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       object: 'list',
-      data: Object.entries(AGENTS).map(([id, a]) => ({
-        id, object: 'model', created: 0, owned_by: 'anymodel-bridge', name: a.name || id,
+      data: Object.values(MODELS).map(m => ({
+        id: m.modelId, object: 'model', created: 0, owned_by: 'anymodel-bridge', name: m.name,
       })),
     }));
     return;
@@ -551,10 +608,10 @@ const server = http.createServer(async (req, res) => {
       catch { return openAiError(res, 400, 'Request body is not valid JSON.'); }
 
       const model = payload.model;
-      const agent = AGENTS[model];
+      const agent = MODELS[model];
       if (!agent) {
         return openAiError(res, 404,
-          `Unknown model "${model}". Available models (agents): ${Object.keys(AGENTS).join(', ')}.`);
+          `Unknown model "${model}". Available models (agents and variants): ${Object.keys(MODELS).join(', ')}.`);
       }
       const messages = Array.isArray(payload.messages) ? payload.messages : [];
       if (!messages.length) return openAiError(res, 400, 'No messages in request.');
@@ -629,22 +686,30 @@ const server = http.createServer(async (req, res) => {
   openAiError(res, 404, `No route for ${req.method} ${url.pathname}.`);
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, HOST, () => {
+  const shownHost = HOST === '127.0.0.1' ? '127.0.0.1' : HOST;
   console.log('');
-  console.log('  AnyModel Bridge is running');
-  console.log(`  URL:      http://127.0.0.1:${PORT}/v1`);
+  console.log('  AnyModel Bridge v3 is running');
+  console.log(`  URL:      http://${shownHost}:${PORT}/v1`);
+  console.log(`  Auth:     ${TOKEN ? 'BRIDGE_TOKEN set — requests need the token as a Bearer key' : 'no token (fine on localhost; set BRIDGE_TOKEN before exposing the bridge)'}`);
   console.log('  Persistent sessions: ON — one agent session per chat, only the');
   console.log('  newest message is sent each turn. Sessions idle out after');
   console.log(`  ${Math.round(IDLE_MS / 60000)} min; at most ${MAX_SESSIONS} are kept (least recently used evicted).`);
-  console.log(`  Live sessions: GET http://127.0.0.1:${PORT}/sessions`);
-  console.log('  Agents (use these ids as the "model" in AnyModel Chat):');
-  for (const [id, a] of Object.entries(AGENTS)) {
-    console.log(`    ${id.padEnd(8)} ${a.name || ''}  ->  ${a.command} ${(a.args || []).join(' ')}${a.verified ? '' : '  (unverified)'}`);
+  console.log(`  Live sessions: GET http://${shownHost}:${PORT}/sessions`);
+  console.log('  Models (use these ids as the "model" in AnyModel Chat):');
+  for (const m of Object.values(MODELS)) {
+    const base = AGENTS[m.agentId];
+    console.log(`    ${m.modelId.padEnd(14)} ${m.name}  ->  ${m.command} ${m.args.join(' ')}${base && base.verified ? '' : '  (unverified)'}`);
   }
   console.log('');
-  console.log('  WARNING: this bridge lets a local web page drive agent CLIs with');
-  console.log('  YOUR account and YOUR file/system permissions. It listens on');
-  console.log('  localhost only. Keep this window open while chatting, and close');
-  console.log('  the bridge when you are done.');
+  if (HOST !== '127.0.0.1' && HOST !== 'localhost' && !TOKEN) {
+    console.log('  !!! WARNING: BRIDGE_HOST is not localhost and BRIDGE_TOKEN is NOT');
+    console.log('  !!! set. Anyone who can reach this address can drive your agent');
+    console.log('  !!! CLIs with your accounts. Stop the bridge and set BRIDGE_TOKEN.');
+    console.log('');
+  }
+  console.log('  WARNING: this bridge lets a web page drive agent CLIs with YOUR');
+  console.log('  account and YOUR file/system permissions. Keep this window open');
+  console.log('  while chatting, and close the bridge when you are done.');
   console.log('');
 });
