@@ -19,6 +19,7 @@ Your own AI chat app that runs entirely in the browser. Bring your own API keys 
 | DeepSeek | platform.deepseek.com | |
 | Ollama (local) | No key needed | The device must reach the machine running Ollama. On the same computer use `http://localhost:11434/v1`; from a phone use the computer's network address, and start Ollama with `OLLAMA_ORIGINS=*` so browser calls are allowed. |
 | Custom | Any OpenAI compatible endpoint | LM Studio, a home server, or any other provider: type the base URL and an optional key. |
+| Subscriptions (ACP bridge) | No key | Uses your existing subscriptions through the agent CLIs (Mistral Vibe, Gemini CLI, Claude Code, Codex) over the Agent Client Protocol. Needs the AnyModel Bridge program in the `bridge` folder running on your computer; see `bridge/README-bridge.md`. |
 
 ## How it works
 
