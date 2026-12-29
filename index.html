@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b0f17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="data:,">
 <title>AnyModel Chat</title>
 <style>
@@ -456,6 +459,7 @@ function streamReply(chat, p){
     var msgs2=[]; if(chat.systemPrompt) msgs2.push({role:"system",content:chat.systemPrompt});
     history.forEach(function(m){msgs2.push(m);});
     var headers={"Content-Type":"application/json"}; if(key) headers["Authorization"]="Bearer "+key;
+    if(p.id==="acp"){ headers["x-anymodel-chat-id"]=chat.id; }
     if(p.id==="openrouter"){ headers["HTTP-Referer"]=location.origin; headers["X-Title"]="AnyModel Chat"; }
     request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify({model:chat.model,messages:msgs2,stream:true})});
   }
@@ -503,6 +507,7 @@ function streamReply(chat, p){
 }
 
 /* ---------- Init ---------- */
+try{ if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(function(){}); } }catch(e){}
 renderProviderSelect();
 if(!state.chats.length){ createChat(); } else { if(!state.currentChatId || !currentChat()) state.currentChatId=state.chats[0].id; renderAll(); }
 saveState();
