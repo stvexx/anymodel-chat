@@ -3,11 +3,22 @@
 // through ACP (Agent Client Protocol) agent CLIs.
 //
 // It exposes a small OpenAI-compatible HTTP API on 127.0.0.1 and translates
-// each chat request into an ACP session (JSON-RPC over stdio) with the
-// chosen agent CLI (vibe-acp, gemini, claude-code-acp, codex-acp, ...).
+// chat requests into ACP sessions (JSON-RPC over stdio) with the chosen
+// agent CLI (vibe-acp, gemini, claude-code-acp, codex-acp, ...).
 //
 // Zero dependencies. Requires Node.js >= 18.
-// v1 model: one agent process per request, killed when the request ends.
+//
+// v2 model: PERSISTENT SESSIONS. One long-lived agent process and one ACP
+// session per (agent, chat). The app identifies a chat with the
+// `x-anymodel-chat-id` header; after the first message (which seeds the
+// session with the flattened history), only the newest user message is
+// sent each turn, so the agent keeps the context itself — exactly like
+// using the agent CLI directly. Sessions idle out after 30 minutes and
+// are capped (LRU eviction). Requests without the header fall back to a
+// session key hashed from the first user message, so a conversation still
+// reuses one session (two different chats that start with the identical
+// first message would collide under the fallback — the header is the
+// precise mechanism).
 //
 // SECURITY: the bridge binds to localhost only, but any web page open in
 // your browser can call it, and the agent CLIs run with YOUR permissions
@@ -19,11 +30,14 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const BRIDGE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.BRIDGE_PORT || 8799);
 const TIMEOUT_MS = Number(process.env.BRIDGE_TIMEOUT_MS || 120_000);
+const IDLE_MS = Number(process.env.BRIDGE_SESSION_IDLE_MS || 30 * 60 * 1000);
+const MAX_SESSIONS = Number(process.env.BRIDGE_MAX_SESSIONS || 8);
 
 // ---------------------------------------------------------------------------
 // Agent registry. Override or extend via bridge.config.json next to this
@@ -97,7 +111,8 @@ function messageText(m) {
 }
 
 // Flatten the conversation into one ACP prompt: earlier turns are labelled,
-// the prompt ends with the latest user message (unlabelled).
+// the prompt ends with the latest user message (unlabelled). Used when a
+// session is (re)seeded.
 function flattenMessages(messages) {
   let lastUser = -1;
   messages.forEach((m, i) => { if (m && m.role === 'user') lastUser = i; });
@@ -113,17 +128,36 @@ function flattenMessages(messages) {
   return parts.join('\n\n');
 }
 
+// Normalised {role, text} turns used to track what a session has seen.
+function normalizeMessages(messages) {
+  const out = [];
+  for (const m of messages || []) {
+    if (!m || !['system', 'user', 'assistant'].includes(m.role)) continue;
+    const text = messageText(m);
+    if (text) out.push({ role: m.role, text });
+  }
+  return out;
+}
+
+function sameTurns(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((t, i) => t.role === b[i].role && t.text === b[i].text);
+}
+
 // ---------------------------------------------------------------------------
 // Minimal ACP client: newline-delimited JSON-RPC over the child's stdio.
+// One client == one long-lived agent process. Prompts on one client are
+// serialised by the session registry, so a single current text sink is safe.
 // ---------------------------------------------------------------------------
-class AcpSession {
-  constructor(agentId, agent, onText) {
+class AcpClient {
+  constructor(agentId, agent) {
     this.agentId = agentId;
-    this.onText = onText;
     this.nextId = 1;
     this.pending = new Map();
     this.stderrTail = '';
     this.exited = null;
+    this.dead = false;
+    this.currentSink = null;
 
     // On Windows, .cmd shims (npx) only spawn through a shell.
     const useShell = process.platform === 'win32' && !agent.command.includes(path.sep);
@@ -138,10 +172,14 @@ class AcpSession {
       `Is it installed and on your PATH?`)));
     this.proc.on('exit', (code, signal) => {
       this.exited = { code, signal };
+      const wasDead = this.dead;
+      this.dead = true;
       if (this.pending.size) {
         this.#failAll(new Error(
           `Agent "${agentId}" exited (code ${code}${signal ? ', signal ' + signal : ''}) before answering.` +
           (this.stderrTail ? ` Last output: ${this.stderrTail.trim().slice(-300)}` : '')));
+      } else if (!wasDead) {
+        console.log(`[bridge] agent "${agentId}" process (pid ${this.proc.pid}) exited (code ${code}${signal ? ', signal ' + signal : ''})`);
       }
     });
     this.proc.stderr.on('data', d => {
@@ -154,6 +192,7 @@ class AcpSession {
   }
 
   #failAll(err) {
+    this.dead = true;
     for (const { reject } of this.pending.values()) reject(err);
     this.pending.clear();
   }
@@ -177,14 +216,14 @@ class AcpSession {
     if (msg.method === 'session/update') {
       const u = msg.params?.update;
       if (u?.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && u.content.text) {
-        this.onText(u.content.text);
+        if (this.currentSink) this.currentSink(u.content.text);
       }
       return;
     }
     if (msg.method && msg.id !== undefined) {
       // A request from the agent to us (permissions, file access, ...).
-      // v1 is a chat bridge: we declared no fs/terminal capabilities, and we
-      // never auto-approve tool calls, so permission requests are declined.
+      // This is a chat bridge: we declared no fs/terminal capabilities, and
+      // we never auto-approve tool calls, so permission requests are declined.
       if (msg.method === 'session/request_permission') {
         const options = msg.params?.options || [];
         const rejectOpt = options.find(o => String(o.kind || '').startsWith('reject') || String(o.optionId || '').includes('reject'));
@@ -201,15 +240,37 @@ class AcpSession {
   }
 
   #send(obj) {
-    this.proc.stdin.write(JSON.stringify(obj) + '\n');
+    try { this.proc.stdin.write(JSON.stringify(obj) + '\n'); } catch {}
   }
 
   request(method, params) {
+    if (this.dead) return Promise.reject(new Error(`Agent "${this.agentId}" process is not running.`));
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
       this.pending.set(id, { resolve, reject });
       this.#send({ jsonrpc: '2.0', id, method, params });
     });
+  }
+
+  notify(method, params) {
+    this.#send({ jsonrpc: '2.0', method, params });
+  }
+
+  // Run one session/prompt, streaming text chunks to onText; resolves with
+  // the full reply text.
+  async prompt(sessionId, text, onText) {
+    let full = '';
+    const sink = t => { full += t; if (onText) onText(t); };
+    this.currentSink = sink;
+    try {
+      await this.request('session/prompt', {
+        sessionId,
+        prompt: [{ type: 'text', text }],
+      });
+      return full;
+    } finally {
+      if (this.currentSink === sink) this.currentSink = null;
+    }
   }
 
   kill() {
@@ -219,35 +280,216 @@ class AcpSession {
 }
 
 // ---------------------------------------------------------------------------
-// Run one chat completion against one agent.
+// Persistent session registry: one entry per (agent, chat). An entry owns
+// one agent process and one ACP session, created lazily, and a queue that
+// serialises requests within the chat.
 // ---------------------------------------------------------------------------
-async function runAgent(agentId, agent, promptText, onText) {
-  const session = new AcpSession(agentId, agent, onText);
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(
-      `Agent "${agentId}" did not finish within ${Math.round(TIMEOUT_MS / 1000)} s (timeout).`)), TIMEOUT_MS);
-  });
-  const work = (async () => {
-    await session.request('initialize', {
+const sessions = new Map();
+
+function sessionLabel(e) { return `${e.agentId}/${e.chatId.slice(0, 12)}`; }
+
+function chatKeyFor(agentId, req, messages) {
+  const hdr = req.headers['x-anymodel-chat-id'];
+  if (hdr && String(hdr).trim()) {
+    const chatId = String(hdr).slice(0, 200);
+    return { key: `${agentId}\n${chatId}`, chatId, source: 'header' };
+  }
+  // Fallback: derive the key from the first user message so repeated
+  // messages in one conversation still land on the same session.
+  const firstUser = (messages || []).find(m => m && m.role === 'user');
+  const seedText = firstUser ? messageText(firstUser) : '';
+  const h = crypto.createHash('sha256').update(seedText).digest('hex').slice(0, 16);
+  return { key: `${agentId}\nhash:${h}`, chatId: `hash:${h}`, source: 'hash' };
+}
+
+function destroySession(entry, why) {
+  if (sessions.get(entry.key) === entry) sessions.delete(entry.key);
+  if (entry.client) { entry.client.kill(); entry.client = null; }
+  entry.acpSessionId = null;
+  entry.seen = null;
+  console.log(`[bridge] session ${sessionLabel(entry)} closed: ${why}`);
+}
+
+function evictIfNeeded() {
+  while (sessions.size >= MAX_SESSIONS) {
+    let victim = null;
+    for (const e of sessions.values()) {
+      if (e.busy > 0) continue;
+      if (!victim || e.lastUsedAt < victim.lastUsedAt) victim = e;
+    }
+    if (!victim) {
+      console.log('[bridge] all sessions busy; allowing the session cap to be exceeded');
+      return;
+    }
+    destroySession(victim, 'evicted (least recently used)');
+  }
+}
+
+function getOrCreateSession(agentId, chatInfo) {
+  const existing = sessions.get(chatInfo.key);
+  if (existing) {
+    existing.lastUsedAt = Date.now();
+    return { entry: existing, created: false };
+  }
+  evictIfNeeded();
+  const entry = {
+    key: chatInfo.key,
+    agentId,
+    chatId: chatInfo.chatId,
+    source: chatInfo.source,
+    client: null,
+    acpSessionId: null,
+    seen: null,          // normalised turns the ACP session has been fed
+    needsReseed: false,
+    everConnected: false,
+    createdAt: Date.now(),
+    lastUsedAt: Date.now(),
+    requests: 0,         // requests routed to this entry
+    messageCount: 0,     // prompts completed successfully
+    busy: 0,
+    tail: Promise.resolve(),
+  };
+  sessions.set(entry.key, entry);
+  console.log(`[bridge] session ${sessionLabel(entry)} created (key source: ${entry.source})`);
+  return { entry, created: true };
+}
+
+// Idle expiry sweep.
+setInterval(() => {
+  const now = Date.now();
+  for (const e of [...sessions.values()]) {
+    if (e.busy === 0 && now - e.lastUsedAt > IDLE_MS) {
+      destroySession(e, `idle for more than ${Math.round(IDLE_MS / 60000)} min`);
+    }
+  }
+}, 60_000).unref();
+
+// Make sure the entry has a live, initialised agent process. If the process
+// died since last use, respawn it (self-healing); the caller reseeds.
+async function ensureClient(entry, agent) {
+  if (entry.client && !entry.client.dead) {
+    console.log(`[bridge] session ${sessionLabel(entry)}: reusing agent process (pid ${entry.client.proc.pid})`);
+    return entry.client;
+  }
+  const hadDied = !!entry.client;
+  const client = new AcpClient(entry.agentId, agent);
+  entry.client = client;
+  entry.acpSessionId = null;
+  entry.seen = null;
+  entry.needsReseed = true;
+  try {
+    await client.request('initialize', {
       protocolVersion: 1,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-      clientInfo: { name: 'AnyModel Bridge', version: '1.0.0' },
+      clientInfo: { name: 'AnyModel Bridge', version: '2.0.0' },
     });
-    const created = await session.request('session/new', { cwd: BRIDGE_DIR, mcpServers: [] });
-    const sessionId = created?.sessionId;
-    if (!sessionId) throw new Error(`Agent "${agentId}" did not return a sessionId from session/new.`);
-    await session.request('session/prompt', {
-      sessionId,
-      prompt: [{ type: 'text', text: promptText }],
-    });
-  })();
+  } catch (e) {
+    if (entry.client === client) entry.client = null;
+    client.kill();
+    throw e;
+  }
+  entry.everConnected = true;
+  if (hadDied) {
+    console.log(`[bridge] session ${sessionLabel(entry)}: agent process had died; started a new one (pid ${client.proc.pid}) and will reseed from history (self-healing)`);
+  } else {
+    console.log(`[bridge] session ${sessionLabel(entry)}: agent process started (pid ${client.proc.pid}) and initialized`);
+  }
+  return client;
+}
+
+// One prompt with the per-request timeout. A timeout cancels that prompt
+// only — the session process stays alive — and marks the session for
+// reseeding, because the agent-side state of a cancelled turn is unknown.
+async function promptWithTimeout(entry, client, sessionId, text, onText) {
+  let timer;
+  const timeoutP = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      try { client.notify('session/cancel', { sessionId }); } catch {}
+      entry.needsReseed = true;
+      reject(new Error(
+        `Agent "${entry.agentId}" did not finish within ${Math.round(TIMEOUT_MS / 1000)} s (timeout).`));
+    }, TIMEOUT_MS);
+  });
+  const work = client.prompt(sessionId, text, onText);
+  work.catch(() => {}); // if the timeout wins, swallow the late settlement
   try {
-    await Promise.race([work, timeout]);
+    return await Promise.race([work, timeoutP]);
   } finally {
     clearTimeout(timer);
-    session.kill();
   }
+}
+
+// Seed (or reseed) the ACP session: fresh session/new, then one prompt
+// carrying the whole flattened history. Afterwards entry.seen mirrors the
+// request history plus the agent's reply.
+async function seedSession(entry, agent, rawMessages, onText) {
+  const client = await ensureClient(entry, agent);
+  const created = await client.request('session/new', { cwd: BRIDGE_DIR, mcpServers: [] });
+  const sessionId = created?.sessionId;
+  if (!sessionId) throw new Error(`Agent "${entry.agentId}" did not return a sessionId from session/new.`);
+  entry.acpSessionId = sessionId;
+  console.log(`[bridge] session ${sessionLabel(entry)}: seeding new ACP session ${String(sessionId).slice(0, 12)} with the full history`);
+  const reply = await promptWithTimeout(entry, client, sessionId, flattenMessages(rawMessages), onText);
+  entry.seen = normalizeMessages(rawMessages);
+  entry.seen.push({ role: 'assistant', text: reply });
+  entry.needsReseed = false;
+  return reply;
+}
+
+async function runChatInner(entry, agent, rawMessages, onText) {
+  const norm = normalizeMessages(rawMessages);
+  let lastUserIdx = -1;
+  norm.forEach((m, i) => { if (m.role === 'user') lastUserIdx = i; });
+  if (lastUserIdx === -1) throw new Error('No user message in request.');
+  const lastUser = norm[lastUserIdx];
+  const prefix = norm.slice(0, lastUserIdx);
+
+  try {
+    const inSync = !!entry.acpSessionId && !entry.needsReseed &&
+      !!entry.client && !entry.client.dead && !!entry.seen &&
+      (prefix.length === 0 || sameTurns(prefix, entry.seen));
+
+    let reply;
+    if (inSync) {
+      console.log(`[bridge] session ${sessionLabel(entry)}: incremental prompt on the existing ACP session (only the new message sent)`);
+      reply = await promptWithTimeout(entry, entry.client, entry.acpSessionId, lastUser.text, onText);
+      entry.seen.push({ role: 'user', text: lastUser.text }, { role: 'assistant', text: reply });
+    } else {
+      if (entry.everConnected) {
+        console.log(`[bridge] session ${sessionLabel(entry)}: history does not match the live session (or none exists); (re)seeding`);
+      }
+      reply = await seedSession(entry, agent, rawMessages, onText);
+    }
+    entry.messageCount++;
+    return reply;
+  } catch (e) {
+    entry.needsReseed = true;
+    if (!entry.everConnected && sessions.get(entry.key) === entry) {
+      // The agent never even started (e.g. not installed): do not keep a
+      // zombie entry around.
+      sessions.delete(entry.key);
+      entry.client = null;
+    }
+    throw e;
+  }
+}
+
+// Serialise requests within one session; different sessions run freely.
+function runChat(entry, agent, rawMessages, onText) {
+  entry.busy++;
+  entry.requests++;
+  entry.lastUsedAt = Date.now();
+  const task = async () => {
+    try {
+      return await runChatInner(entry, agent, rawMessages, onText);
+    } finally {
+      entry.busy--;
+      entry.lastUsedAt = Date.now();
+    }
+  };
+  const result = entry.tail.then(task, task);
+  entry.tail = result.then(() => {}, () => {});
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -256,7 +498,7 @@ async function runAgent(agentId, agent, promptText, onText) {
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-AnyModel-Chat-Id');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
@@ -264,7 +506,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('AnyModel Bridge is running. Models: GET /v1/models, Chat: POST /v1/chat/completions\n');
+    res.end('AnyModel Bridge is running. Models: GET /v1/models, Chat: POST /v1/chat/completions, Sessions: GET /sessions\n');
     return;
   }
 
@@ -274,6 +516,27 @@ const server = http.createServer(async (req, res) => {
       object: 'list',
       data: Object.entries(AGENTS).map(([id, a]) => ({
         id, object: 'model', created: 0, owned_by: 'anymodel-bridge', name: a.name || id,
+      })),
+    }));
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/sessions') {
+    const now = Date.now();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      object: 'list',
+      data: [...sessions.values()].map(e => ({
+        chat: e.chatId.slice(0, 12),
+        source: e.source,
+        agent: e.agentId,
+        age_s: Math.round((now - e.createdAt) / 1000),
+        idle_s: Math.round((now - e.lastUsedAt) / 1000),
+        requests: e.requests,
+        messages: e.messageCount,
+        busy: e.busy > 0,
+        process_alive: !!(e.client && !e.client.dead),
+        acp_session: !!e.acpSessionId,
       })),
     }));
     return;
@@ -295,7 +558,10 @@ const server = http.createServer(async (req, res) => {
       }
       const messages = Array.isArray(payload.messages) ? payload.messages : [];
       if (!messages.length) return openAiError(res, 400, 'No messages in request.');
-      const promptText = flattenMessages(messages);
+
+      const chatInfo = chatKeyFor(model, req, messages);
+      const { entry } = getOrCreateSession(model, chatInfo);
+
       const stream = payload.stream !== false; // app sends stream:true; default to streaming
       const id = `chatcmpl-${Date.now().toString(36)}`;
       const created = Math.floor(Date.now() / 1000);
@@ -305,29 +571,46 @@ const server = http.createServer(async (req, res) => {
         choices: [{ index: 0, delta, finish_reason: finishReason }],
       });
 
+      // If the client goes away mid-answer, ask the agent to stop the
+      // current prompt (fire and forget; the session itself survives).
+      let finished = false;
+      res.on('close', () => {
+        if (!finished && entry.client && entry.acpSessionId && !entry.client.dead) {
+          try {
+            entry.client.notify('session/cancel', { sessionId: entry.acpSessionId });
+            console.log(`[bridge] session ${sessionLabel(entry)}: client disconnected; sent session/cancel`);
+          } catch {}
+        }
+      });
+
       if (stream) {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-cache',
           Connection: 'keep-alive',
         });
-        const sendChunk = obj => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+        const sendChunk = obj => { if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
         sendChunk(chunk({ role: 'assistant' }));
         try {
-          await runAgent(model, agent, promptText, text => sendChunk(chunk({ content: text })));
+          await runChat(entry, agent, messages, text => sendChunk(chunk({ content: text })));
+          finished = true;
           sendChunk(chunk({}, 'stop'));
           res.write('data: [DONE]\n\n');
           res.end();
         } catch (e) {
+          finished = true;
           // Stream already started: report the error as an SSE error event, then close.
-          res.write(`data: ${JSON.stringify({ error: { message: e.message, type: 'bridge_error' } })}\n\n`);
-          res.write('data: [DONE]\n\n');
-          res.end();
+          if (!res.destroyed && !res.writableEnded) {
+            res.write(`data: ${JSON.stringify({ error: { message: e.message, type: 'bridge_error' } })}\n\n`);
+            res.write('data: [DONE]\n\n');
+            res.end();
+          }
         }
       } else {
         let full = '';
         try {
-          await runAgent(model, agent, promptText, text => { full += text; });
+          await runChat(entry, agent, messages, text => { full += text; });
+          finished = true;
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
             id, object: 'chat.completion', created, model,
@@ -335,6 +618,7 @@ const server = http.createServer(async (req, res) => {
             usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
           }));
         } catch (e) {
+          finished = true;
           openAiError(res, 502, e.message);
         }
       }
@@ -349,6 +633,10 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('');
   console.log('  AnyModel Bridge is running');
   console.log(`  URL:      http://127.0.0.1:${PORT}/v1`);
+  console.log('  Persistent sessions: ON — one agent session per chat, only the');
+  console.log('  newest message is sent each turn. Sessions idle out after');
+  console.log(`  ${Math.round(IDLE_MS / 60000)} min; at most ${MAX_SESSIONS} are kept (least recently used evicted).`);
+  console.log(`  Live sessions: GET http://127.0.0.1:${PORT}/sessions`);
   console.log('  Agents (use these ids as the "model" in AnyModel Chat):');
   for (const [id, a] of Object.entries(AGENTS)) {
     console.log(`    ${id.padEnd(8)} ${a.name || ''}  ->  ${a.command} ${(a.args || []).join(' ')}${a.verified ? '' : '  (unverified)'}`);

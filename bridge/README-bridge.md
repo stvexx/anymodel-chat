@@ -6,9 +6,10 @@ standard protocol called ACP (Agent Client Protocol) — the same protocol
 editors like Zed use to drive them.
 
 The AnyModel Bridge is a small program that runs on your own computer. It
-pretends to be an OpenAI-style server on `http://127.0.0.1:8799/v1`, and for
-every chat message it starts the agent program you picked, has the
-conversation with it over ACP, and streams the reply back to AnyModel Chat.
+pretends to be an OpenAI-style server on `http://127.0.0.1:8799/v1`, and it
+keeps one live agent session per chat: the agent program you picked stays
+running, holds the conversation itself over ACP, and streams each reply
+back to AnyModel Chat.
 
 ```
 AnyModel Chat (browser)  ->  AnyModel Bridge (this program)  ->  vibe-acp / gemini / claude / codex (your logins)
@@ -40,7 +41,9 @@ stops the bridge.
 
 To use a different port, set the `BRIDGE_PORT` environment variable before
 starting (e.g. `BRIDGE_PORT=9000 node bridge.mjs`). Requests time out after
-120 seconds (`BRIDGE_TIMEOUT_MS` can change that).
+120 seconds (`BRIDGE_TIMEOUT_MS` can change that). Sessions idle out after
+30 minutes (`BRIDGE_SESSION_IDLE_MS`, in milliseconds) and at most 8 are
+kept at once (`BRIDGE_MAX_SESSIONS`).
 
 ## Connect AnyModel Chat
 
@@ -53,17 +56,49 @@ starting (e.g. `BRIDGE_PORT=9000 node bridge.mjs`). Requests time out after
 4. Pick one and chat. The first message to an agent can take a while —
    the agent program has to start first.
 
-## How it behaves (v1 notes)
+## How it behaves (v2: persistent sessions)
 
-- **One agent process per message.** Each chat request starts a fresh agent
-  process and a fresh ACP session, sends the whole conversation so far as
-  one prompt (earlier turns labelled `User:` / `Assistant:`), streams the
-  reply, and then closes the process. That keeps the bridge simple and
-  stateless, at the cost of a startup pause on every message.
+- **One live session per chat.** AnyModel Chat sends a per-chat id with
+  each request (the `x-anymodel-chat-id` header). The bridge keeps one
+  agent process and one ACP session per (agent, chat) pair, created on the
+  first message and reused after that — so each chat in the app is one
+  continuing conversation in the agent, not a new one per message.
+- **Only the newest message is sent each turn.** The first message seeds
+  the session with the whole conversation so far as one prompt (earlier
+  turns labelled `User:` / `Assistant:`). After that, the bridge checks
+  that the history in each new request matches what the session has seen
+  and sends **only the new user message**; the agent holds the context
+  itself, exactly like using the agent CLI in a terminal. That is what
+  makes follow-up messages cheap: the agent (and its provider) can reuse
+  the context it already has instead of re-reading everything.
+- **Reseeding when things drift.** If a request's history does not match
+  the live session (you edited or regenerated a message, the agent
+  process died, a request timed out, …), the bridge quietly opens a fresh
+  ACP session and seeds it with the full history from that request once,
+  then continues incrementally. If the agent process died, it is restarted
+  first — you do not have to do anything.
+- **No chat id header?** Requests without `x-anymodel-chat-id` still reuse
+  sessions: the bridge derives the session key from a hash of the first
+  user message. Two different chats that start with the identical first
+  message would collide under this fallback; the header is the precise
+  mechanism and is what AnyModel Chat uses.
+- **Lifetime.** A session expires after 30 minutes without a message and
+  its agent process is closed. At most 8 sessions are kept; the least
+  recently used one is closed to make room. Requests inside one chat are
+  answered one at a time (queued); different chats can run at the same
+  time. Closing the app tab mid-answer sends the agent a cancel for that
+  prompt; the session itself survives.
+- **Restarting the bridge loses the sessions** (they live in memory), but
+  no conversation is lost: the app resends the history with the next
+  message, the bridge sees it does not match any live session, and it
+  reseeds a fresh one from that history.
+- **Debugging:** `GET http://127.0.0.1:8799/sessions` lists the live
+  sessions (chat id truncated, agent, age, idle time, request and message
+  counts).
 - **Tool calls are not approved.** The agents are coding agents and may ask
   permission to read files or run commands. The bridge always declines
   those requests, so the agent answers as a chat model instead of acting
-  as a coding agent. This is deliberate for v1.
+  as a coding agent. This is deliberate.
 - The agent session runs in this `bridge` folder as its working directory.
 
 ## Per-agent notes
@@ -131,6 +166,44 @@ subscription on that machine):
   there). The first real conversation on your PC is the true end-to-end
   test — if an agent answers with an error, AnyModel Chat shows the
   agent's own error text, which is the thing to send back for fixing.
+
+### Persistent sessions (v2), tested 29 December 2026
+
+Same build machine (Linux, Node.js v24.22.1, Vibe 3.2.9, still **not**
+signed in):
+
+- ✅ `node --check bridge.mjs` passes; bridge starts with the
+  persistent-sessions banner; `GET /v1/models` returns all four agents.
+- ✅ **Session reuse proven at the registry and process level.** Two
+  requests with the same `x-anymodel-chat-id` were routed to a single
+  session entry (`GET /sessions` showed one entry with `requests: 2`,
+  later 3). The bridge log shows exactly one agent process spawn and one
+  ACP `initialize` for that chat; the second request logged
+  `reusing agent process (pid …)` with no new spawn and no second
+  handshake. Both requests stopped at Vibe's "Sign in to Mistral to
+  continue." error, as expected here.
+- ✅ A request with a **different** chat id created a second, independent
+  session entry with its own agent process (visible in `GET /sessions`
+  and the log).
+- ✅ A request **without** the header created a session via the
+  first-message hash fallback (`source: "hash"` in `GET /sessions`).
+- ✅ Unknown model still returns 404 listing the agents; the
+  not-installed `gemini` still returns a clean error immediately and
+  leaves no zombie entry in `GET /sessions`. Streaming mode delivers the
+  sign-in error as an SSE error event followed by `[DONE]`.
+- ✅ Test bridge shut down afterwards; port 8799 confirmed closed and no
+  agent processes left behind.
+- ⚠️ **Not verified:** true incremental prompting (second turn sending
+  only the new message inside an established ACP session) and the
+  idle-expiry / LRU / self-healing paths in live use. They cannot be
+  exercised here because `session/new` itself refuses without a Mistral
+  sign-in, so no ACP session ever gets established on this machine: every
+  request retries the seeding step (on the same, reused process). The
+  reuse of the session entry and the agent process — the parts that were
+  previously spawning a brand-new agent per message — is proven; the
+  in-session incremental step follows the same code path as seeding minus
+  the history, and its first real exercise is the first signed-in
+  conversation on your PC.
 
 ## Start automatically with Windows
 
