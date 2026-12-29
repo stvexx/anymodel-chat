@@ -1,5 +1,13 @@
 # AnyModel Chat — changelog
 
+## v3.5 — 30 December 2026
+
+- **Copy / Share a whole chat** from the chat bar (Copy puts the
+  Markdown on the clipboard; Share uses the system share sheet where
+  the browser offers one).
+- **Ctrl/⌘ + /** jumps to the message box; Settings now lists all
+  keyboard shortcuts.
+
 ## v3.4 — 30 December 2026
 
 - **Generation controls**: optional Temperature and Max tokens per

@@ -239,6 +239,8 @@ a{color:var(--primary)}
       <span class="chatbar-meta" id="chatbarMeta"></span>
       <button type="button" id="findBtn">Find</button>
       <button type="button" id="exportChatBtn">Export .md</button>
+      <button type="button" id="copyChatBtn">Copy</button>
+      <button type="button" id="shareChatBtn">Share</button>
       <button type="button" id="promptChatBtn">System prompt</button>
       <button type="button" id="renameChatBtn">Rename</button>
     </div>
@@ -295,6 +297,12 @@ a{color:var(--primary)}
       <button type="button" data-theme-val="auto">Auto</button>
       <button type="button" data-theme-val="light">Light</button>
       <button type="button" data-theme-val="dark">Dark</button>
+    </div>
+    <span class="set-label">Keyboard shortcuts</span>
+    <div class="note" style="margin-bottom:12px">
+      <strong>Ctrl/⌘ K</strong> — new chat · <strong>Ctrl/⌘ /</strong> — jump to the message box ·
+      <strong>Enter</strong> — send · <strong>Shift+Enter</strong> — new line ·
+      in Find: <strong>Enter / Shift+Enter</strong> — next / previous match, <strong>Esc</strong> — close
     </div>
     <label for="systemPromptInput" class="set-label">System prompt — applies to new chats</label>
     <textarea class="sys" id="systemPromptInput" placeholder="e.g. Answer briefly and in plain language."></textarea>
@@ -706,6 +714,18 @@ document.getElementById("exportChatBtn").addEventListener("click",function(){
   var name=(chat.title||"chat").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-").toLowerCase()||"chat";
   downloadFile(name+".md", chatToMarkdown(chat), "text/markdown;charset=utf-8");
 });
+document.getElementById("copyChatBtn").addEventListener("click",function(){
+  var chat=currentChat(); if(!chat) return;
+  copyText(chatToMarkdown(chat), this);
+});
+(function(){
+  var sb=document.getElementById("shareChatBtn");
+  if(!navigator.share){ sb.style.display="none"; return; }
+  sb.addEventListener("click",function(){
+    var chat=currentChat(); if(!chat) return;
+    navigator.share({title:chat.title||"AnyModel Chat", text:chatToMarkdown(chat)}).catch(function(){ /* user dismissed the share sheet */ });
+  });
+})();
 function allChatsMarkdown(chats){
   return chats.map(function(c){ return chatToMarkdown(c); }).join("\n\n---\n\n");
 }
@@ -1060,6 +1080,7 @@ els.composerInput.addEventListener("keydown",function(e){ if(e.key==="Enter" && 
 els.composerInput.addEventListener("input",function(){ var t=els.composerInput; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,180)+"px"; });
 document.addEventListener("keydown",function(e){
   if((e.ctrlKey||e.metaKey) && (e.key==="k"||e.key==="K")){ e.preventDefault(); createChat(); closeSidebarMobile(); }
+  if((e.ctrlKey||e.metaKey) && e.key==="/"){ e.preventDefault(); els.composerInput.focus(); }
 });
 
 function sendCurrent(){
