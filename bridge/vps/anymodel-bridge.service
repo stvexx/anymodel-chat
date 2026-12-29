@@ -1,0 +1,33 @@
+# AnyModel Bridge — systemd service (for a VPS or any always-on Linux box)
+#
+# Install (as the user that owns the bridge files and the agent logins):
+#   mkdir -p ~/.config/systemd/user
+#   cp anymodel-bridge.service ~/.config/systemd/user/
+#   cp bridge.env.example ~/.config/anymodel-bridge.env   # then edit it!
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now anymodel-bridge
+#   loginctl enable-linger $USER        # keep it running after logout
+#
+# Check it:   systemctl --user status anymodel-bridge
+# Logs:       journalctl --user -u anymodel-bridge -f
+# Health:     curl http://127.0.0.1:8799/health
+
+[Unit]
+Description=AnyModel Bridge (ACP subscriptions for AnyModel Chat)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust the path if you placed the bridge folder elsewhere.
+WorkingDirectory=%h/anymodel-chat/bridge
+ExecStart=/usr/bin/env node %h/anymodel-chat/bridge/bridge.mjs
+EnvironmentFile=%h/.config/anymodel-bridge.env
+Restart=on-failure
+RestartSec=5
+# The bridge only needs to reach the agents' own services; it binds to
+# 127.0.0.1 (see bridge.env) and is published to your devices through
+# Tailscale Serve — never expose the raw port to the internet.
+
+[Install]
+WantedBy=default.target

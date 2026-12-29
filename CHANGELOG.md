@@ -1,5 +1,18 @@
 # AnyModel Chat — changelog
 
+## v3.1 — 30 December 2026
+
+- **Compare mode**: a Compare toggle in the top bar adds a second
+  provider/model; every message is answered by both, one after the other.
+  The second model answers the same history *without* seeing the first
+  model's reply, so the comparison stays fair. Both replies count toward
+  the chat's token total.
+- **Per-chat system prompt**: the chat bar's "System prompt" button
+  overrides the global prompt for that chat (the chat bar notes when a
+  custom prompt is set).
+- App-logic test suite extended (21 checks, incl. the compare history
+  rule).
+
 ## v3 — 30 December 2026
 
 ### App

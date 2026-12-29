@@ -57,6 +57,9 @@ kept at once (`BRIDGE_MAX_SESSIONS`).
   beyond localhost without a token.
 - `GET /health` — unauthenticated status check: version, uptime, live
   session count, whether auth is on.
+- **On a server instead of your PC?** See `vps/README-vps.md` — a
+  systemd unit, an env template, and a Tailscale Serve setup that keeps
+  the bridge reachable only from your own devices.
 
 ## Connect AnyModel Chat
 

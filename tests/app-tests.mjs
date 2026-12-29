@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+// Logic tests for the AnyModel Chat app (index.html).
+//
+// The app's inline script is loaded into a vm with a minimal DOM stub —
+// just enough for its top-level wiring to run — and then the pure logic
+// is exercised directly: the markdown renderer, the price table and cost
+// math, the per-provider message builder (incl. image parts), and the
+// Markdown exporter. UI behaviour is covered by manual/browser checks;
+// this suite guards the parts that must never silently break.
+//
+// Run:  node tests/app-tests.mjs        (exit code 0 = all passed)
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const html = fs.readFileSync(path.join(HERE, '..', 'index.html'), 'utf8');
+const m = html.match(/<script>([\s\S]*?)<\/script>/);
+if (!m) { console.error('could not find the inline <script> in index.html'); process.exit(1); }
+
+/* --- Minimal DOM stub: every element is a permissive dummy. --- */
+function makeEl() {
+  return {
+    children: [], style: {}, dataset: {}, value: '', textContent: '', innerHTML: '', className: '',
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    appendChild(c) { this.children.push(c); return c; },
+    addEventListener() {}, removeEventListener() {},
+    setAttribute() {}, getAttribute() { return null; }, removeAttribute() {},
+    insertBefore(c) { return c; }, replaceChildren() {},
+    querySelector() { return makeEl(); }, querySelectorAll() { return []; },
+    focus() {}, click() {}, select() {}, remove() {},
+  };
+}
+const store = new Map();
+const sandbox = {
+  console,
+  localStorage: {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k),
+  },
+  document: {
+    getElementById: () => makeEl(),
+    createElement: () => makeEl(),
+    createTextNode: t => ({ textContent: t }),
+    addEventListener() {},
+    documentElement: makeEl(),
+    body: makeEl(),
+    querySelectorAll: () => [],
+  },
+  navigator: {},
+  location: { origin: 'https://example.test' },
+  prompt: () => null, confirm: () => true, alert: () => {},
+  setTimeout, clearTimeout,
+  URL,
+  Blob: class {},
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(m[1], sandbox, { filename: 'index.html<script>' });
+
+let passed = 0, failed = 0;
+function check(name, cond, extra = '') {
+  if (cond) { passed++; console.log(`  PASS  ${name}`); }
+  else { failed++; console.log(`  FAIL  ${name}${extra ? ' — ' + extra : ''}`); }
+}
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+console.log('— markdown renderer —');
+{
+  const md = sandbox.renderMarkdown;
+  check('bold renders', md('a **bold** b').includes('<strong>bold</strong>'), md('a **bold** b'));
+  check('heading renders', md('# Title').includes('<h1>Title</h1>'), md('# Title'));
+  check('list items group into one <ul>',
+    (md('- one\n- two').match(/<ul>/g) || []).length === 1 && md('- one\n- two').includes('<li>one</li>'));
+  check('link renders', md('[x](https://a.b/c)').includes('<a href="https://a.b/c"'), md('[x](https://a.b/c)'));
+  check('raw HTML is escaped', !md('hi <script>alert(1)</script>').includes('<script>'), md('hi <script>alert(1)</script>'));
+  const fenced = md('```js\nvar x = "<tag>";\n```');
+  check('code fence is escaped and has a Copy button',
+    fenced.includes('<pre>') && fenced.includes('code-copy') && fenced.includes('&lt;tag&gt;') && !fenced.includes('"<tag>"'),
+    fenced);
+  check('inline code renders', md('use `npm test` now').includes('<code>npm test</code>'));
+}
+
+console.log('— prices and cost math —');
+{
+  check('priceFor finds Helium', eq(sandbox.priceFor('gemini-helium'), { pin: 1.5, pout: 7.5 }));
+  check('priceFor matches inside an OpenRouter id', eq(sandbox.priceFor('openai/gpt-6.3-astra'), { pin: 8, pout: 40 }));
+  check('priceFor returns null for unknown models', sandbox.priceFor('some-local-model') === null);
+  check('msgCost: 1M in + 1M out on Helium = $9', sandbox.msgCost('gemini-helium', { in: 1_000_000, out: 1_000_000 }) === 9);
+  check('msgCost is null without a known price', sandbox.msgCost('some-local-model', { in: 5, out: 5 }) === null);
+  check('fmtTokens compacts', sandbox.fmtTokens(1500) === '1.5k' && sandbox.fmtTokens(2_500_000) === '2.50M' && sandbox.fmtTokens(42) === '42');
+  check('fmtCost precision', sandbox.fmtCost(0.0042) === '$0.0042' && sandbox.fmtCost(0.5) === '$0.500' && sandbox.fmtCost(12) === '$12.00');
+  check('estimateTokens is ~4 chars/token', sandbox.estimateTokens('abcd') === 1 && sandbox.estimateTokens('abcde') === 2);
+}
+
+console.log('— message building (incl. images) —');
+{
+  const img = 'data:image/jpeg;base64,QUJD';
+  const chat = {
+    provider: 'gemini', model: 'gemini-helium',
+    messages: [
+      { role: 'user', content: 'look', images: [img] },
+      { role: 'assistant', content: 'I see it' },
+      { role: 'error', content: 'boom' },
+      { role: 'user', content: 'thanks' },
+    ],
+  };
+  const oa = sandbox.buildApiMessages(chat, 'openai');
+  check('error messages are excluded', oa.length === 3, JSON.stringify(oa.map(x => x.role)));
+  check('OpenAI style: image becomes an image_url part',
+    Array.isArray(oa[0].content) && oa[0].content[1].type === 'image_url' && oa[0].content[1].image_url.url === img,
+    JSON.stringify(oa[0]));
+  check('OpenAI style: text-only messages stay plain strings', oa[2].content === 'thanks');
+  const an = sandbox.buildApiMessages(chat, 'anthropic');
+  check('Anthropic style: image becomes a base64 image block',
+    Array.isArray(an[0].content) && an[0].content[1].type === 'image' &&
+    an[0].content[1].source.media_type === 'image/jpeg' && an[0].content[1].source.data === 'QUJD',
+    JSON.stringify(an[0]));
+  const skipped = sandbox.buildApiMessages(chat, 'openai', chat.messages[1]);
+  check('compare mode: the skipped reply is left out of the history',
+    skipped.length === 2 && skipped.every(x => x.content !== 'I see it'),
+    JSON.stringify(skipped.map(x => x.role)));
+}
+
+console.log('— markdown export —');
+{
+  const chat = {
+    title: 'Test chat', provider: 'gemini', model: 'gemini-helium',
+    messages: [
+      { role: 'user', content: 'Hello', images: ['data:image/jpeg;base64,QUJD'] },
+      { role: 'assistant', content: 'Hi there', providerName: 'Google Gemini', model: 'gemini-helium' },
+    ],
+  };
+  const out = sandbox.chatToMarkdown(chat);
+  check('export has title, sections and image note',
+    out.includes('# Test chat') && out.includes('## You') && out.includes('Hello') &&
+    out.includes('1 image(s) attached') && out.includes('Hi there'),
+    out);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

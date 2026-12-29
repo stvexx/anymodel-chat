@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0f17">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icons/icon-192.png">
 <title>AnyModel Chat</title>
 <style>
 :root{
@@ -72,6 +72,14 @@ a{color:var(--primary)}
 .fetch-status{width:100%;font-size:13px;color:var(--muted);min-height:0}
 .fetch-status.error{color:var(--error-border)}
 .fetch-status.ok{color:#1a7a3a}
+.fetch-btn.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+/* Compare bar */
+.comparebar{display:none;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.comparebar.show{display:flex}
+.comparebar-label{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.comparebar select{min-height:38px;border:1px solid var(--border);border-radius:999px;background:var(--surface);padding:6px 10px;max-width:200px}
+.comparebar .model-wrap{min-width:140px}
+.comparebar .model-wrap input{min-height:38px;border:1px solid var(--border);border-radius:999px;background:var(--surface);padding:6px 12px;width:100%}
 /* Chat bar */
 .chatbar{display:none;align-items:center;gap:8px;padding:7px 14px;background:var(--bg);border-bottom:1px solid var(--border);font-size:13px}
 .chatbar.show{display:flex}
@@ -197,13 +205,23 @@ a{color:var(--primary)}
       <div class="model-wrap"><input id="modelInput" list="modelList" placeholder="Model name — type or fetch" autocomplete="off" spellcheck="false" aria-label="Model"></div>
       <datalist id="modelList"></datalist>
       <button class="fetch-btn" id="fetchModelsBtn" type="button">Fetch models</button>
+      <button class="fetch-btn" id="compareToggleBtn" type="button" title="Ask a second model the same question, side by side">Compare</button>
       <div class="fetch-status" id="fetchStatus" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="comparebar" id="comparebar">
+      <span class="comparebar-label">Also ask</span>
+      <select id="compareProvider" aria-label="Compare provider"></select>
+      <div class="model-wrap"><input id="compareModel" list="modelList2" placeholder="Second model" autocomplete="off" spellcheck="false" aria-label="Compare model"></div>
+      <datalist id="modelList2"></datalist>
+      <button class="fetch-btn" id="fetchModels2Btn" type="button">Fetch</button>
     </div>
 
     <div class="chatbar" id="chatbar">
       <span class="chatbar-title" id="chatbarTitle"></span>
       <span class="chatbar-meta" id="chatbarMeta"></span>
       <button type="button" id="exportChatBtn">Export .md</button>
+      <button type="button" id="promptChatBtn">System prompt</button>
       <button type="button" id="renameChatBtn">Rename</button>
     </div>
 
@@ -289,7 +307,7 @@ function msgCost(model, usage){
 
 var defaultState = function(){
   var models={}; PROVIDERS.forEach(function(p){ models[p.id]= p.models[0]||""; });
-  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", theme:"auto", chats:[], currentChatId:null, fetchedModels:{} };
+  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", theme:"auto", compare:{enabled:false, provider:"gemini", model:"gemini-helium"}, chats:[], currentChatId:null, fetchedModels:{} };
 };
 var state;
 try{ var raw=localStorage.getItem("anymodel.v1"); state = raw? JSON.parse(raw) : defaultState(); }catch(e){ state = defaultState(); }
@@ -298,6 +316,7 @@ if(state.bases.acp===undefined) state.bases.acp="http://localhost:8799/v1";
 if(!state.models) state.models={}; if(!state.chats) state.chats=[]; if(!state.fetchedModels) state.fetchedModels={};
 if(typeof state.systemPrompt!=="string") state.systemPrompt="";
 if(typeof state.theme!=="string") state.theme="auto";
+if(!state.compare || typeof state.compare!=="object") state.compare={enabled:false, provider:"gemini", model:"gemini-helium"};
 state.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
 function saveState(){ try{ localStorage.setItem("anymodel.v1", JSON.stringify(state)); }catch(e){} }
 function getBase(p){ if(p.editableBase){ var b=(state.bases[p.id]||"").trim(); return b || p.base; } return p.base; }
@@ -319,6 +338,9 @@ var els = {
   messagesInner:document.getElementById("messagesInner"), composerInput:document.getElementById("composerInput"),
   sendBtn:document.getElementById("sendBtn"), stopBtn:document.getElementById("stopBtn"),
   chatbar:document.getElementById("chatbar"), chatbarTitle:document.getElementById("chatbarTitle"), chatbarMeta:document.getElementById("chatbarMeta"),
+  comparebar:document.getElementById("comparebar"), compareProvider:document.getElementById("compareProvider"),
+  compareModel:document.getElementById("compareModel"), modelList2:document.getElementById("modelList2"),
+  compareToggleBtn:document.getElementById("compareToggleBtn"),
   pendingImgs:document.getElementById("pendingImgs"),
   settingsOverlay:document.getElementById("settingsOverlay"), providerCards:document.getElementById("providerCards"),
   systemPromptInput:document.getElementById("systemPromptInput"), keyNote:document.getElementById("keyNote")
@@ -375,14 +397,26 @@ function copyText(text, btn){
 
 /* ---------- Rendering ---------- */
 function renderProviderSelect(){
-  els.providerSelect.innerHTML="";
-  PROVIDERS.forEach(function(p){ var o=document.createElement("option"); o.value=p.id; o.textContent=p.name; els.providerSelect.appendChild(o); });
+  els.providerSelect.innerHTML=""; els.compareProvider.innerHTML="";
+  PROVIDERS.forEach(function(p){
+    var o=document.createElement("option"); o.value=p.id; o.textContent=p.name; els.providerSelect.appendChild(o);
+    var o2=document.createElement("option"); o2.value=p.id; o2.textContent=p.name; els.compareProvider.appendChild(o2);
+  });
 }
-function renderModelList(providerId){
+function renderModelList(providerId, listEl){
   var p=providerById(providerId);
+  var target=listEl||els.modelList;
   var list = (state.fetchedModels && state.fetchedModels[providerId] && state.fetchedModels[providerId].length) ? state.fetchedModels[providerId] : p.models;
-  els.modelList.innerHTML="";
-  list.forEach(function(m){ var o=document.createElement("option"); o.value=m; els.modelList.appendChild(o); });
+  target.innerHTML="";
+  list.forEach(function(m){ var o=document.createElement("option"); o.value=m; target.appendChild(o); });
+}
+function syncCompareBar(){
+  var c=state.compare;
+  els.comparebar.classList.toggle("show", !!c.enabled);
+  els.compareToggleBtn.classList.toggle("on", !!c.enabled);
+  if(document.activeElement!==els.compareProvider) els.compareProvider.value=c.provider;
+  renderModelList(c.provider, els.modelList2);
+  if(document.activeElement!==els.compareModel) els.compareModel.value=c.model||"";
 }
 function syncTopBar(){
   var chat=currentChat();
@@ -433,6 +467,7 @@ function renderChatBar(){
   els.chatbarTitle.textContent=chat.title||"New chat";
   var t=chat.totals||{tin:0,tout:0,est:false};
   var parts=[];
+  if(chat.systemPrompt) parts.push("custom system prompt");
   if(chat.provider==="acp") parts.push("subscription — no per-token cost");
   else if(t.tin||t.tout){
     var s=fmtTokens(t.tin)+" in · "+fmtTokens(t.tout)+" out";
@@ -472,7 +507,7 @@ function renderMessages(){
       if(m.usage){
         var meta=document.createElement("div"); meta.className="msg-meta";
         var c=msgCost(m.model,m.usage);
-        meta.textContent=(m.usage.est?"~":"")+fmtTokens(m.usage.in)+" in · "+fmtTokens(m.usage.out)+" out"+(c!=null?" · "+fmtCost(c):"");
+        meta.textContent=(m.usage.est?"~":"")+fmtTokens(m.usage.in)+" in · "+fmtTokens(m.usage.out)+" out"+(c!=null?" · "+fmtCost(c):"")+(m.usage.spd?" · "+m.usage.spd+" tok/s":"");
         el.appendChild(meta);
       }
     }
@@ -509,7 +544,7 @@ function renderMessages(){
   els.messages.scrollTop=els.messages.scrollHeight;
   renderChatBar();
 }
-function renderAll(){ renderChatList(); syncTopBar(); renderMessages(); }
+function renderAll(){ renderChatList(); syncTopBar(); syncCompareBar(); renderMessages(); }
 
 /* ---------- Chats ---------- */
 function createChat(){
@@ -568,6 +603,12 @@ els.scrim.addEventListener("click",closeSidebarMobile);
 document.getElementById("newChatBtn").addEventListener("click",function(){ createChat(); closeSidebarMobile(); });
 els.chatSearch.addEventListener("input",function(){ renderChatList(); });
 document.getElementById("renameChatBtn").addEventListener("click",function(){ var c=currentChat(); if(c) renameChat(c); });
+document.getElementById("promptChatBtn").addEventListener("click",function(){
+  var c=currentChat(); if(!c) return;
+  var v=prompt("System prompt for this chat only (applies from the next message; leave empty to use none):", c.systemPrompt||"");
+  if(v===null) return;
+  c.systemPrompt=v; saveState(); renderChatBar();
+});
 
 /* ---------- Export / import ---------- */
 function downloadFile(name, text, type){
@@ -644,14 +685,26 @@ function showFetchStatus(msg, kind){
   if(fetchTimer) clearTimeout(fetchTimer);
   if(msg) fetchTimer=setTimeout(function(){ els.fetchStatus.textContent=""; els.fetchStatus.className="fetch-status"; },6000);
 }
-document.getElementById("fetchModelsBtn").addEventListener("click",function(){ fetchModels(); });
+document.getElementById("fetchModelsBtn").addEventListener("click",function(){ fetchModels("main"); });
+document.getElementById("fetchModels2Btn").addEventListener("click",function(){ fetchModels("compare"); });
+els.compareToggleBtn.addEventListener("click",function(){
+  state.compare.enabled=!state.compare.enabled; saveState(); syncCompareBar();
+  if(state.compare.enabled) showFetchStatus("Compare on: every message is also sent to the second model. Both replies count toward the chat's token total.","");
+});
+els.compareProvider.addEventListener("change",function(){
+  state.compare.provider=els.compareProvider.value;
+  if(!state.compare.model) state.compare.model=providerById(state.compare.provider).models[0]||"";
+  saveState(); syncCompareBar();
+});
+els.compareModel.addEventListener("input",function(){ state.compare.model=els.compareModel.value.trim(); saveState(); });
 function authHeaders(p){
   var key=getKey(p);
   if(p.style==="anthropic"){ var h={"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"}; return h; }
   var h2={}; if(key) h2["Authorization"]="Bearer "+key; return h2;
 }
-function fetchModels(){
-  var p=providerById(els.providerSelect.value); var base=getBase(p).replace(/\/+$/,"");
+function fetchModels(which){
+  var pid = which==="compare" ? state.compare.provider : els.providerSelect.value;
+  var p=providerById(pid); var base=getBase(p).replace(/\/+$/,"");
   if(!base){ showFetchStatus("Set a base URL for this provider in Providers and keys first.","error"); return; }
   showFetchStatus("Loading models from "+p.name+"…","");
   fetch(base+"/models",{headers:authHeaders(p)}).then(function(res){
@@ -661,7 +714,7 @@ function fetchModels(){
     var arr=data.data||data.models||[]; var ids=[];
     arr.forEach(function(m){ if(typeof m==="string") ids.push(m); else if(m && m.id) ids.push(m.id); else if(m && m.name) ids.push(m.name); });
     if(!ids.length) throw new Error("No models returned by the provider.");
-    state.fetchedModels[p.id]=ids; saveState(); renderModelList(p.id);
+    state.fetchedModels[p.id]=ids; saveState(); renderModelList(p.id); renderModelList(p.id, els.modelList2);
     showFetchStatus("Loaded "+ids.length+" models from "+p.name+".","ok");
   }).catch(function(err){ showFetchStatus("Could not fetch models: "+err.message+" — you can still type a model name manually.","error"); });
 }
@@ -792,12 +845,24 @@ function sendCurrent(){
   pendingImages=[]; renderPendingImages();
   els.composerInput.value=""; els.composerInput.style.height="auto";
   saveState(); renderChatList(); renderMessages();
-  streamReply(chat, p);
+  var cmp=state.compare;
+  var wantCompare = cmp && cmp.enabled && cmp.model &&
+    !(cmp.provider===chat.provider && cmp.model===chat.model);
+  if(!wantCompare){ streamReply(chat, p); return; }
+  streamReply(chat, p, { onDone: function(){
+    var p2=providerById(cmp.provider);
+    if(needsKey(p2)){ showFetchStatus("Compare skipped: "+p2.name+" needs an API key first.","error"); return; }
+    if(p2.id==="custom" && !getBase(p2)){ showFetchStatus("Compare skipped: the Custom provider needs a base URL first.","error"); return; }
+    var firstReply=null;
+    for(var i=chat.messages.length-1;i>=0;i--){ if(chat.messages[i].role==="assistant"){ firstReply=chat.messages[i]; break; } }
+    streamReply(chat, p2, { model: cmp.model, skip: firstReply });
+  }});
 }
 
-function buildApiMessages(chat, style){
+function buildApiMessages(chat, style, skipMsg){
   var out=[];
   chat.messages.forEach(function(m){
+    if(skipMsg && m===skipMsg) return;
     if(m.role!=="user" && m.role!=="assistant") return;
     var imgs=(m.role==="user" && m.images && m.images.length)? m.images : null;
     if(!imgs){ out.push({role:m.role, content:m.content||""}); return; }
@@ -822,31 +887,34 @@ function estimateTokens(text){ return Math.ceil((text||"").length/4); }
 function pushError(chat, p, msg){
   chat.messages.push({role:"error", content:p.name+": "+msg}); saveState(); renderMessages();
 }
-function streamReply(chat, p){
+function streamReply(chat, p, opts){
+  opts=opts||{};
+  var useModel=opts.model||chat.model;
   if(isStreaming) return;
-  if(!chat.model){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); return; }
-  var assistantMsg={role:"assistant", content:"", providerName:p.name, model:chat.model};
+  if(!useModel){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); return; }
+  var assistantMsg={role:"assistant", content:"", providerName:p.name, model:useModel};
   chat.messages.push(assistantMsg); saveState(); renderMessages();
   var inner=els.messagesInner; var lastEl=inner.lastElementChild;
   var bodyEl=lastEl? lastEl.querySelector(".msg-body"):null;
   if(bodyEl) bodyEl.innerHTML="<span class='typing'>Thinking…</span>";
   setStreaming(true);
   abortController=new AbortController();
+  var startedAt=Date.now();
   var base=getBase(p).replace(/\/+$/,""); var key=getKey(p);
-  var history=buildApiMessages(chat, p.style).filter(function(m){ return !(m.role==="assistant" && m.content===""); });
+  var history=buildApiMessages(chat, p.style, opts.skip||null).filter(function(m){ return !(m.role==="assistant" && m.content===""); });
   /* The placeholder assistant message has empty content and is filtered
      out above, so history ends at the last real user message. */
   var streamUsage=null;
   var request;
   if(p.style==="anthropic"){
-    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:chat.model,max_tokens:4096,system:chat.systemPrompt||undefined,messages:history,stream:true})});
+    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:useModel,max_tokens:4096,system:chat.systemPrompt||undefined,messages:history,stream:true})});
   } else {
     var msgs2=[]; if(chat.systemPrompt) msgs2.push({role:"system",content:chat.systemPrompt});
     history.forEach(function(m){msgs2.push(m);});
     var headers={"Content-Type":"application/json"}; if(key) headers["Authorization"]="Bearer "+key;
     if(p.id==="acp"){ headers["x-anymodel-chat-id"]=chat.id; }
     if(p.id==="openrouter"){ headers["HTTP-Referer"]=location.origin; headers["X-Title"]="AnyModel Chat"; }
-    request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify({model:chat.model,messages:msgs2,stream:true,stream_options:{include_usage:true}})});
+    request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify({model:useModel,messages:msgs2,stream:true,stream_options:{include_usage:true}})});
   }
   request.then(function(res){
     if(!res.ok){ return res.text().then(function(t){ throw new Error(extractError(t)||("HTTP "+res.status)); }); }
@@ -889,6 +957,8 @@ function streamReply(chat, p){
         if(!chat.totals) chat.totals={tin:0,tout:0,est:false};
         if(streamUsage && (streamUsage.in||streamUsage.out)){
           assistantMsg.usage={in:streamUsage.in, out:streamUsage.out};
+          var secs=(Date.now()-startedAt)/1000;
+          if(secs>0.2 && streamUsage.out) assistantMsg.usage.spd=Math.round(streamUsage.out/secs);
         } else if(p.id!=="acp"){
           var inChars=0;
           history.forEach(function(m){ inChars+= (typeof m.content==="string"? m.content.length : JSON.stringify(m.content).length); });
@@ -900,6 +970,8 @@ function streamReply(chat, p){
         }
         saveState(); renderMessages();
       }
+      var doneCb=opts.onDone; opts.onDone=null;
+      if(doneCb) setTimeout(doneCb, 0);
     }
     return pump();
   }).catch(function(err){
@@ -913,6 +985,8 @@ function streamReply(chat, p){
       else pushError(chat,p,msg+" If this is a CORS or network error, check the base URL, your connection, and (for Ollama) that OLLAMA_ORIGINS allows this page.");
     }
     setStreaming(false); abortController=null;
+    var doneCb2=opts.onDone; opts.onDone=null;
+    if(doneCb2) setTimeout(doneCb2, 0);
   });
 }
 
