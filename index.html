@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>AnyModel Chat</title>
+<style>
+:root{
+  --bg:#f3f2ec; --ink:#1d211a; --muted:#6f7368; --surface:#ffffff; --surface2:#ebe9df;
+  --border:#ddd9cb; --primary:#2f55e6; --primary-hover:#2448cc; --user-bg:#dbe4ff; --user-ink:#16205a;
+  --code-bg:#1d211a; --code-ink:#f3f2ec; --error-bg:#fff3f3; --error-border:#e5484d; --error-ink:#7a1418;
+  --shadow:0 10px 30px rgba(29,33,26,.12); --radius:18px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#191b16; --ink:#eceee4; --muted:#a3a79b; --surface:#23251f; --surface2:#2c2e27;
+    --border:#3a3d33; --primary:#6b8cff; --primary-hover:#87a2ff; --user-bg:#2a3a7a; --user-ink:#e6ebff;
+    --code-bg:#0f110e; --code-ink:#eceee4; --error-bg:#3a1d1f; --error-border:#e5484d; --error-ink:#ffb4b8;
+    --shadow:0 10px 30px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:40px;cursor:pointer}
+a{color:var(--primary)}
+.app{display:flex;height:100dvh;overflow:hidden}
+/* Sidebar */
+.sidebar{width:300px;flex:0 0 300px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 16px 10px}
+.brand-name{font-weight:700;font-size:18px;letter-spacing:-.02em}
+.brand-sub{font-size:12px;color:var(--muted);line-height:1.3}
+.new-chat-btn{margin:8px 12px 12px;background:var(--primary);color:#fff;border:0;border-radius:999px;padding:11px 16px;font-weight:600;width:calc(100% - 24px)}
+.new-chat-btn:hover{background:var(--primary-hover)}
+.chat-list{flex:1;overflow-y:auto;padding:0 8px 12px;display:flex;flex-direction:column;gap:4px}
+.chat-item{display:flex;align-items:center;gap:6px;padding:10px 10px;border-radius:12px;cursor:pointer;border:1px solid transparent}
+.chat-item:hover{background:var(--surface2)}
+.chat-item.active{background:var(--surface2);border-color:var(--border)}
+.chat-item-main{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:36px}
+.chat-item-title{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-item-meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-del{flex:0 0 auto;width:36px;height:36px;min-height:36px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:16px;line-height:1;display:grid;place-items:center}
+.sidebar-foot{padding:12px;border-top:1px solid var(--border)}
+.sidebar-foot button{width:100%;border-radius:999px;border:1px solid var(--border);background:var(--surface);padding:10px 14px;font-weight:600}
+.scrim{display:none}
+/* Main */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+.menu-btn{display:none;width:42px;height:42px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:20px;line-height:1}
+.topbar select,.topbar input{ min-height:42px;border:1px solid var(--border);border-radius:999px;background:var(--surface);padding:8px 12px}
+.topbar select{max-width:210px}
+.model-wrap{flex:1;min-width:160px;display:flex}
+.model-wrap input{flex:1;width:100%}
+.fetch-btn{border-radius:999px;border:1px solid var(--border);background:var(--surface);padding:8px 14px;font-weight:600;white-space:nowrap}
+.fetch-status{width:100%;font-size:13px;color:var(--muted);min-height:0}
+.fetch-status.error{color:var(--error-border)}
+.fetch-status.ok{color:#1a7a3a}
+.messages{flex:1;overflow-y:auto;padding:18px 14px 10px}
+.messages-inner{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.empty{max-width:620px;margin:8vh auto 0;text-align:center;padding:28px 22px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.empty h1{font-size:24px;margin:0 0 8px;letter-spacing:-.02em}
+.empty p{color:var(--muted);line-height:1.55;margin:8px 0}
+.empty .providers-line{font-size:13px}
+.msg-user{align-self:flex-end;max-width:82%;background:var(--user-bg);color:var(--user-ink);padding:11px 14px;border-radius:18px 18px 4px 18px;white-space:pre-wrap;word-break:break-word;line-height:1.5;font-size:15px}
+.msg-assistant{align-self:flex-start;max-width:92%;width:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px 18px 18px 4px;padding:12px 14px;line-height:1.6;font-size:15px;word-break:break-word}
+.msg-label{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
+.msg-error{align-self:flex-start;max-width:92%;background:var(--error-bg);border:1.5px solid var(--error-border);color:var(--error-ink);border-radius:16px;padding:12px 14px;line-height:1.5;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.msg-error strong{display:block;margin-bottom:4px}
+.msg-body p{margin:0 0 10px}.msg-body p:last-child{margin-bottom:0}
+.msg-body h1,.msg-body h2,.msg-body h3,.msg-body h4{margin:14px 0 6px;line-height:1.25}
+.msg-body h1{font-size:20px}.msg-body h2{font-size:18px}.msg-body h3{font-size:16px}
+.msg-body ul,.msg-body ol{margin:6px 0 10px;padding-left:22px}
+.msg-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--surface2);padding:2px 5px;border-radius:6px}
+.msg-body pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px;overflow-x:auto;margin:10px 0}
+.msg-body pre code{background:transparent;color:inherit;padding:0;font-size:13px;line-height:1.5}
+.msg-body blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--border);color:var(--muted)}
+.typing{color:var(--muted);font-size:13px}
+/* Composer */
+.composer-wrap{padding:10px 12px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:var(--bg)}
+.composer{max-width:820px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:8px;display:flex;gap:8px;align-items:flex-end;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.composer textarea{flex:1;border:0;resize:none;background:transparent;padding:10px 8px;max-height:180px;min-height:42px;line-height:1.45;outline:none;font-size:16px}
+.send-btn{background:var(--primary);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700;min-width:76px}
+.send-btn:disabled{opacity:.5;cursor:default}
+.stop-btn{background:var(--surface);color:var(--error-border);border:1.5px solid var(--error-border);border-radius:999px;padding:10px 16px;font-weight:700;display:none}
+.hint{max-width:820px;margin:8px auto 0;text-align:center;font-size:12.5px;color:var(--muted);line-height:1.4;padding:0 6px}
+/* Settings modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(20,22,18,.5);display:none;align-items:flex-end;justify-content:center;z-index:60;padding:0}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);width:100%;max-width:680px;max-height:92dvh;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media(min-width:700px){.modal-overlay{align-items:center;padding:20px}.modal{border-radius:22px}}
+.modal h2{margin:0 0 4px;font-size:20px}
+.modal .sub{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 14px}
+.key-note{display:none;background:#fff8d6;border:1px solid #e6cf4a;color:#4a3f00;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:14px;line-height:1.45}
+@media (prefers-color-scheme: dark){.key-note{background:#3a3410;color:#f8e27a;border-color:#6b5f1a}}
+.key-note.show{display:block}
+.provider-card{border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px;background:var(--surface)}
+.provider-card h3{margin:0 0 2px;font-size:15px}
+.provider-card .base-line{font-size:12px;color:var(--muted);word-break:break-all;margin-bottom:8px}
+.provider-card label{display:block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:10px 0 5px}
+.provider-card input{width:100%;min-height:42px;border:1px solid var(--border);border-radius:10px;padding:9px 11px;background:var(--surface)}
+.provider-card .note{font-size:13px;color:var(--muted);line-height:1.45;margin-top:8px}
+.modal textarea.sys{width:100%;min-height:96px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;resize:vertical;background:var(--surface)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.btn-primary{background:var(--primary);color:#fff;border:0;border-radius:999px;padding:11px 20px;font-weight:700}
+.btn-ghost{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:11px 18px;font-weight:600}
+@media(max-width:760px){
+  .sidebar{position:fixed;top:0;left:0;bottom:0;display:none;box-shadow:var(--shadow)}
+  .sidebar.open{display:flex}
+  .scrim{display:block;position:fixed;inset:0;background:rgba(20,22,18,.45);z-index:25;opacity:0;pointer-events:none;transition:opacity .22s}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .menu-btn{display:grid;place-items:center}
+  .msg-user{max-width:90%}.msg-assistant,.msg-error{max-width:96%}
+  .topbar select{max-width:150px;flex:1}
+}
+@media (prefers-reduced-motion: reduce){.sidebar,.scrim{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="scrim" id="scrim"></div>
+  <aside class="sidebar" id="sidebar" aria-label="Chats">
+    <div class="brand">
+      <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="#f8e27a"/><path d="M13 15.5A3.5 3.5 0 0 1 16.5 12h15A3.5 3.5 0 0 1 35 15.5v9a3.5 3.5 0 0 1-3.5 3.5H22l-6.2 5.2c-.6.5-1.6.1-1.6-.7V28H16.5A3.5 3.5 0 0 1 13 24.5v-9Z" fill="#1d211a"/><circle cx="19.5" cy="20" r="2" fill="#f8e27a"/><circle cx="24.5" cy="20" r="2" fill="#f8e27a"/><circle cx="29.5" cy="20" r="2" fill="#f8e27a"/></svg>
+      <div><div class="brand-name">AnyModel Chat</div><div class="brand-sub">Your keys, your choice of model</div></div>
+    </div>
+    <button class="new-chat-btn" id="newChatBtn" type="button">+ New chat</button>
+    <div class="chat-list" id="chatList"></div>
+    <div class="sidebar-foot"><button type="button" id="openSettingsBtn">Providers and keys</button></div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Open chat list">☰</button>
+      <select id="providerSelect" aria-label="Provider"></select>
+      <div class="model-wrap"><input id="modelInput" list="modelList" placeholder="Model name — type or fetch" autocomplete="off" spellcheck="false" aria-label="Model"></div>
+      <datalist id="modelList"></datalist>
+      <button class="fetch-btn" id="fetchModelsBtn" type="button">Fetch models</button>
+      <div class="fetch-status" id="fetchStatus" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="messages" id="messages"><div class="messages-inner" id="messagesInner"></div></div>
+
+    <div class="composer-wrap">
+      <form class="composer" id="composerForm">
+        <textarea id="composerInput" rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
+        <button class="stop-btn" id="stopBtn" type="button">Stop</button>
+        <button class="send-btn" id="sendBtn" type="submit">Send</button>
+      </form>
+      <p class="hint">Your keys and chats never leave this device. Calls go straight from this device to the provider you picked.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="modal-overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal">
+    <h2 id="settingsTitle">Providers and keys</h2>
+    <p class="sub">Add the API keys for the providers you want to use. Keys are saved only in this browser, on this device. Leave a provider blank if you don't use it.</p>
+    <div class="key-note" id="keyNote"></div>
+    <div id="providerCards"></div>
+    <label for="systemPromptInput" style="display:block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px">System prompt — applies to new chats</label>
+    <textarea class="sys" id="systemPromptInput" placeholder="e.g. Answer briefly and in plain language."></textarea>
+    <div class="modal-actions">
+      <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
+      <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var PROVIDERS = [
+  {id:"openrouter", name:"OpenRouter", base:"https://openrouter.ai/api/v1", style:"openai", keyPlaceholder:"sk-or-… — get a key at openrouter.ai", note:"One key reaches hundreds of models.", models:["openai/gpt-4o","openai/gpt-4o-mini","anthropic/claude-sonnet-4","google/gemini-2.0-flash-001","meta-llama/llama-3.3-70b-instruct","deepseek/deepseek-chat"]},
+  {id:"gemini", name:"Google Gemini", base:"https://generativelanguage.googleapis.com/v1beta/openai/", style:"openai", keyPlaceholder:"AIza… — get a key in Google AI Studio", note:"Uses Google's OpenAI-compatible endpoint; the key is sent as a Bearer token.", models:["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-pro","gemini-1.5-flash"]},
+  {id:"mistral", name:"Mistral", base:"https://api.mistral.ai/v1", style:"openai", keyPlaceholder:"Mistral API key from La Plateforme", note:"This takes a Mistral API key from La Plateforme; a Mistral Vibe subscription is not an API key.", models:["mistral-large-latest","mistral-medium-latest","mistral-small-latest","open-mistral-nemo"]},
+  {id:"openai", name:"OpenAI (ChatGPT models)", base:"https://api.openai.com/v1", style:"openai", keyPlaceholder:"sk-… — get a key at platform.openai.com", note:"", models:["gpt-4o","gpt-4o-mini","gpt-4.1","gpt-4.1-mini","o4-mini"]},
+  {id:"anthropic", name:"Anthropic (Claude)", base:"https://api.anthropic.com/v1", style:"anthropic", keyPlaceholder:"sk-ant-… — get a key at console.anthropic.com", note:"", models:["claude-sonnet-4-20250514","claude-3-7-sonnet-20250224","claude-3-5-sonnet-20241022","claude-3-5-haiku-20241022"]},
+  {id:"deepseek", name:"DeepSeek", base:"https://api.deepseek.com/v1", style:"openai", keyPlaceholder:"sk-… — get a key at platform.deepseek.com", note:"", models:["deepseek-chat","deepseek-reasoner"]},
+  {id:"ollama", name:"Ollama (local)", base:"http://localhost:11434/v1", style:"openai", keyPlaceholder:"Optional — usually left empty", note:"The device must reach the computer running Ollama: on the same computer use localhost, on a phone use the computer's network address. Ollama must be started with OLLAMA_ORIGINS set to allow browser calls.", editableBase:true, models:["llama3.1","llama3.2","mistral","qwen2.5","phi3"]},
+  {id:"custom", name:"Custom (OpenAI compatible)", base:"", style:"openai", keyPlaceholder:"Optional API key", note:"For LM Studio, a home server, or another OpenAI-compatible provider. Enter its base URL below.", editableBase:true, requiredBase:true, models:[]},
+  {id:"acp", name:"Subscriptions (ACP bridge)", base:"http://localhost:8799/v1", style:"openai", keyPlaceholder:"Optional — usually left empty", note:"Runs AI through agent CLIs signed in with your subscriptions (Mistral Vibe, Gemini CLI, Claude Code, Codex) using the Agent Client Protocol. It needs the free AnyModel Bridge program running on your computer; the models list is the agents the bridge offers, so use Fetch models after starting the bridge.", editableBase:true, models:[]}
+];
+function providerById(id){ for(var i=0;i<PROVIDERS.length;i++) if(PROVIDERS[i].id===id) return PROVIDERS[i]; return PROVIDERS[0]; }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+
+var defaultState = function(){
+  var models={}; PROVIDERS.forEach(function(p){ models[p.id]= p.models[0]||""; });
+  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", chats:[], currentChatId:null, fetchedModels:{} };
+};
+var state;
+try{ var raw=localStorage.getItem("anymodel.v1"); state = raw? JSON.parse(raw) : defaultState(); }catch(e){ state = defaultState(); }
+if(!state.keys) state.keys={}; if(!state.bases) state.bases={ollama:"http://localhost:11434/v1",custom:"",acp:"http://localhost:8799/v1"};
+if(state.bases.acp===undefined) state.bases.acp="http://localhost:8799/v1";
+if(!state.models) state.models={}; if(!state.chats) state.chats=[]; if(!state.fetchedModels) state.fetchedModels={};
+if(typeof state.systemPrompt!=="string") state.systemPrompt="";
+function saveState(){ try{ localStorage.setItem("anymodel.v1", JSON.stringify(state)); }catch(e){} }
+function getBase(p){ if(p.editableBase){ var b=(state.bases[p.id]||"").trim(); return b || p.base; } return p.base; }
+function getKey(p){ return (state.keys[p.id]||"").trim(); }
+function currentChat(){ for(var i=0;i<state.chats.length;i++) if(state.chats[i].id===state.currentChatId) return state.chats[i]; return null; }
+
+var els = {
+  sidebar:document.getElementById("sidebar"), scrim:document.getElementById("scrim"),
+  chatList:document.getElementById("chatList"), providerSelect:document.getElementById("providerSelect"),
+  modelInput:document.getElementById("modelInput"), modelList:document.getElementById("modelList"),
+  fetchStatus:document.getElementById("fetchStatus"), messages:document.getElementById("messages"),
+  messagesInner:document.getElementById("messagesInner"), composerInput:document.getElementById("composerInput"),
+  sendBtn:document.getElementById("sendBtn"), stopBtn:document.getElementById("stopBtn"),
+  settingsOverlay:document.getElementById("settingsOverlay"), providerCards:document.getElementById("providerCards"),
+  systemPromptInput:document.getElementById("systemPromptInput"), keyNote:document.getElementById("keyNote")
+};
+
+/* ---------- Markdown (escape first, then format) ---------- */
+function escapeHtml(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function renderMarkdown(src){
+  var blocks=[]; var text=src||"";
+  text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, function(m,lang,code){ blocks.push(code.replace(/\n$/,"")); return "\u0000"+(blocks.length-1)+"\u0000"; });
+  var esc = escapeHtml(text);
+  var lines = esc.split("\n"); var html=""; var inUl=false, inOl=false;
+  function closeLists(){ if(inUl){html+="</ul>";inUl=false;} if(inOl){html+="</ol>";inOl=false;} }
+  function inline(s){
+    s = s.replace(/`([^`]+)`/g,"<code>$1</code>");
+    s = s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");
+    s = s.replace(/__([^_]+)__/g,"<strong>$1</strong>");
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
+    s = s.replace(/(^|[^_])_([^_\n]+)_/g,"$1<em>$2</em>");
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    return s;
+  }
+  for(var i=0;i<lines.length;i++){
+    var line=lines[i]; var t=line.trim();
+    var blockMatch = t.match(/^\u0000(\d+)\u0000$/);
+    if(blockMatch){ closeLists(); html+="<pre><code>"+escapeHtml(blocks[+blockMatch[1]])+"</code></pre>"; continue; }
+    var h = t.match(/^(#{1,4})\s+(.*)$/);
+    if(h){ closeLists(); var lvl=h[1].length; html+="<h"+lvl+">"+inline(h[2])+"</h"+lvl+">"; continue; }
+    if(/^&gt;\s?/.test(t)){ closeLists(); html+="<blockquote>"+inline(t.replace(/^&gt;\s?/,""))+"</blockquote>"; continue; }
+    var ul = t.match(/^[-*]\s+(.*)$/);
+    if(ul){ if(inOl){html+="</ol>";inOl=false;} if(!inUl){html+="<ul>";inUl=true;} html+="<li>"+inline(ul[1])+"</li>"; continue; }
+    var ol = t.match(/^\d+[.)]\s+(.*)$/);
+    if(ol){ if(inUl){html+="</ul>";inUl=false;} if(!inOl){html+="<ol>";inOl=true;} html+="<li>"+inline(ol[1])+"</li>"; continue; }
+    if(t===""){ closeLists(); continue; }
+    closeLists(); html+="<p>"+inline(line)+"</p>";
+  }
+  closeLists();
+  html = html.replace(/\u0000(\d+)\u0000/g, function(m,n){ return "</p><pre><code>"+escapeHtml(blocks[+n])+"</code></pre><p>"; });
+  return html;
+}
+
+/* ---------- Rendering ---------- */
+function renderProviderSelect(){
+  els.providerSelect.innerHTML="";
+  PROVIDERS.forEach(function(p){ var o=document.createElement("option"); o.value=p.id; o.textContent=p.name; els.providerSelect.appendChild(o); });
+}
+function renderModelList(providerId){
+  var p=providerById(providerId);
+  var list = (state.fetchedModels && state.fetchedModels[providerId] && state.fetchedModels[providerId].length) ? state.fetchedModels[providerId] : p.models;
+  els.modelList.innerHTML="";
+  list.forEach(function(m){ var o=document.createElement("option"); o.value=m; els.modelList.appendChild(o); });
+}
+function syncTopBar(){
+  var chat=currentChat();
+  var pid = chat? chat.provider : (state.lastProvider||"openrouter");
+  els.providerSelect.value=pid;
+  renderModelList(pid);
+  els.modelInput.value = chat? (chat.model||"") : (state.models[pid]||"");
+}
+function renderChatList(){
+  els.chatList.innerHTML="";
+  if(!state.chats.length){ var d=document.createElement("div"); d.style.cssText="padding:10px;color:var(--muted);font-size:13px;line-height:1.5"; d.textContent="No chats yet. Start a new chat to begin."; els.chatList.appendChild(d); return; }
+  state.chats.forEach(function(chat){
+    var item=document.createElement("div"); item.className="chat-item"+(chat.id===state.currentChatId?" active":"");
+    var main=document.createElement("button"); main.type="button"; main.className="chat-item-main";
+    var title=document.createElement("div"); title.className="chat-item-title"; title.textContent=chat.title||"New chat";
+    var meta=document.createElement("div"); meta.className="chat-item-meta"; meta.textContent=providerById(chat.provider).name+(chat.model?" · "+chat.model:"");
+    main.appendChild(title); main.appendChild(meta);
+    main.addEventListener("click",function(){ selectChat(chat.id); closeSidebarMobile(); });
+    var del=document.createElement("button"); del.type="button"; del.className="chat-del"; del.textContent="×"; del.setAttribute("aria-label","Delete chat");
+    del.addEventListener("click",function(ev){ ev.stopPropagation(); deleteChat(chat.id); });
+    item.appendChild(main); item.appendChild(del);
+    els.chatList.appendChild(item);
+  });
+}
+function renderMessages(){
+  var chat=currentChat(); els.messagesInner.innerHTML="";
+  if(!chat || !chat.messages.length){
+    var empty=document.createElement("div"); empty.className="empty";
+    empty.innerHTML="<h1>Chat with any model</h1><p>Pick a provider and model above, add its API key under <strong>Providers and keys</strong>, then write below. OpenRouter is the easiest start — one key reaches hundreds of models.</p><p class='providers-line'>OpenRouter · Google Gemini · Mistral · OpenAI · Anthropic · DeepSeek · Ollama (local) · Custom · Subscriptions (ACP bridge)</p>";
+    els.messagesInner.appendChild(empty); return;
+  }
+  chat.messages.forEach(function(m){
+    var el=document.createElement("div");
+    if(m.role==="user"){ el.className="msg-user"; el.textContent=m.content; }
+    else if(m.role==="error"){ el.className="msg-error"; var s=document.createElement("strong"); s.textContent="Something went wrong"; el.appendChild(s); el.appendChild(document.createTextNode(m.content)); }
+    else { el.className="msg-assistant"; var lab=document.createElement("div"); lab.className="msg-label"; lab.textContent=(m.providerName||"")+(m.model?" · "+m.model:""); el.appendChild(lab); var body=document.createElement("div"); body.className="msg-body"; body.innerHTML=renderMarkdown(m.content||""); el.appendChild(body); }
+    els.messagesInner.appendChild(el);
+  });
+  els.messages.scrollTop=els.messages.scrollHeight;
+}
+function renderAll(){ renderChatList(); syncTopBar(); renderMessages(); }
+
+/* ---------- Chats ---------- */
+function createChat(){
+  var pid=state.lastProvider||"openrouter";
+  var chat={id:uid(), title:"New chat", provider:pid, model:state.models[pid]||providerById(pid).models[0]||"", systemPrompt:state.systemPrompt||"", messages:[], createdAt:Date.now()};
+  state.chats.unshift(chat); state.currentChatId=chat.id; saveState(); renderAll(); els.composerInput.focus(); return chat;
+}
+function ensureChat(){ var c=currentChat(); if(!c) c=createChat(); return c; }
+function selectChat(id){ state.currentChatId=id; state.lastProvider=currentChat().provider; saveState(); renderAll(); }
+function deleteChat(id){
+  state.chats=state.chats.filter(function(c){return c.id!==id;});
+  if(state.currentChatId===id) state.currentChatId= state.chats.length? state.chats[0].id : null;
+  saveState(); renderAll();
+}
+
+/* ---------- Sidebar mobile ---------- */
+function closeSidebarMobile(){ els.sidebar.classList.remove("open"); els.scrim.classList.remove("show"); }
+document.getElementById("menuBtn").addEventListener("click",function(){ els.sidebar.classList.add("open"); els.scrim.classList.add("show"); });
+els.scrim.addEventListener("click",closeSidebarMobile);
+document.getElementById("newChatBtn").addEventListener("click",function(){ createChat(); closeSidebarMobile(); });
+
+/* ---------- Top bar ---------- */
+els.providerSelect.addEventListener("change",function(){
+  var pid=els.providerSelect.value; state.lastProvider=pid;
+  var chat=currentChat(); if(chat){ chat.provider=pid; chat.model=state.models[pid]||providerById(pid).models[0]||""; }
+  saveState(); syncTopBar(); renderChatList();
+});
+els.modelInput.addEventListener("change",function(){
+  var pid=els.providerSelect.value; var v=els.modelInput.value.trim();
+  state.models[pid]=v; var chat=currentChat(); if(chat && chat.provider===pid) chat.model=v;
+  saveState(); renderChatList();
+});
+els.modelInput.addEventListener("input",function(){
+  var pid=els.providerSelect.value; state.models[pid]=els.modelInput.value.trim();
+  var chat=currentChat(); if(chat && chat.provider===pid) chat.model=els.modelInput.value.trim();
+  saveState();
+});
+var fetchTimer=null;
+function showFetchStatus(msg, kind){
+  els.fetchStatus.textContent=msg; els.fetchStatus.className="fetch-status"+(kind?" "+kind:"");
+  if(fetchTimer) clearTimeout(fetchTimer);
+  if(msg) fetchTimer=setTimeout(function(){ els.fetchStatus.textContent=""; els.fetchStatus.className="fetch-status"; },6000);
+}
+document.getElementById("fetchModelsBtn").addEventListener("click",function(){ fetchModels(); });
+function authHeaders(p){
+  var key=getKey(p);
+  if(p.style==="anthropic"){ var h={"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"}; return h; }
+  var h2={}; if(key) h2["Authorization"]="Bearer "+key; return h2;
+}
+function fetchModels(){
+  var p=providerById(els.providerSelect.value); var base=getBase(p).replace(/\/+$/,"");
+  if(!base){ showFetchStatus("Set a base URL for this provider in Providers and keys first.","error"); return; }
+  showFetchStatus("Loading models from "+p.name+"…","");
+  fetch(base+"/models",{headers:authHeaders(p)}).then(function(res){
+    if(!res.ok) return res.text().then(function(t){ throw new Error("HTTP "+res.status+(t? " — "+extractError(t):"")); });
+    return res.json();
+  }).then(function(data){
+    var arr=data.data||data.models||[]; var ids=[];
+    arr.forEach(function(m){ if(typeof m==="string") ids.push(m); else if(m && m.id) ids.push(m.id); else if(m && m.name) ids.push(m.name); });
+    if(!ids.length) throw new Error("No models returned by the provider.");
+    state.fetchedModels[p.id]=ids; saveState(); renderModelList(p.id);
+    showFetchStatus("Loaded "+ids.length+" models from "+p.name+".","ok");
+  }).catch(function(err){ showFetchStatus("Could not fetch models: "+err.message+" — you can still type a model name manually.","error"); });
+}
+function extractError(text){
+  try{ var j=JSON.parse(text); if(j.error && j.error.message) return j.error.message; if(j.error && typeof j.error==="string") return j.error; if(j.message) return j.message; }catch(e){}
+  return (text||"").slice(0,300);
+}
+
+/* ---------- Settings ---------- */
+function openSettings(noteText){
+  els.providerCards.innerHTML="";
+  PROVIDERS.forEach(function(p){
+    var card=document.createElement("div"); card.className="provider-card";
+    var h=document.createElement("h3"); h.textContent=p.name; card.appendChild(h);
+    var baseLine=document.createElement("div"); baseLine.className="base-line"; baseLine.textContent=p.editableBase? "" : p.base; if(!p.editableBase) card.appendChild(baseLine);
+    var lab=document.createElement("label"); lab.textContent="API key"; lab.setAttribute("for","key-"+p.id); card.appendChild(lab);
+    var inp=document.createElement("input"); inp.type="password"; inp.id="key-"+p.id; inp.placeholder=p.keyPlaceholder; inp.value=state.keys[p.id]||""; inp.autocomplete="off"; card.appendChild(inp);
+    if(p.editableBase){
+      var lab2=document.createElement("label"); lab2.textContent="Base URL"+(p.requiredBase?" (required)":""); lab2.setAttribute("for","base-"+p.id); card.appendChild(lab2);
+      var binp=document.createElement("input"); binp.type="url"; binp.id="base-"+p.id; binp.placeholder=p.id==="custom"?"https://…/v1":(p.base||"http://localhost:11434/v1"); binp.value=state.bases[p.id]||""; binp.autocomplete="off"; card.appendChild(binp);
+    }
+    if(p.note){ var n=document.createElement("div"); n.className="note"; n.textContent=p.note; card.appendChild(n); }
+    els.providerCards.appendChild(card);
+  });
+  els.systemPromptInput.value=state.systemPrompt||"";
+  if(noteText){ els.keyNote.textContent=noteText; els.keyNote.classList.add("show"); } else { els.keyNote.classList.remove("show"); els.keyNote.textContent=""; }
+  els.settingsOverlay.classList.add("open");
+}
+function closeSettings(){ els.settingsOverlay.classList.remove("open"); }
+document.getElementById("openSettingsBtn").addEventListener("click",function(){ openSettings(); closeSidebarMobile(); });
+document.getElementById("cancelSettingsBtn").addEventListener("click",closeSettings);
+els.settingsOverlay.addEventListener("click",function(e){ if(e.target===els.settingsOverlay) closeSettings(); });
+document.getElementById("saveSettingsBtn").addEventListener("click",function(){
+  PROVIDERS.forEach(function(p){
+    var k=document.getElementById("key-"+p.id); if(k) state.keys[p.id]=k.value.trim();
+    var b=document.getElementById("base-"+p.id); if(b) state.bases[p.id]=b.value.trim();
+  });
+  state.systemPrompt=els.systemPromptInput.value;
+  saveState(); closeSettings();
+});
+
+/* ---------- Sending / streaming ---------- */
+var abortController=null; var isStreaming=false;
+function setStreaming(on){
+  isStreaming=on;
+  els.stopBtn.style.display=on?"block":"none";
+  els.sendBtn.disabled=on; els.sendBtn.textContent=on?"…":"Send";
+}
+document.getElementById("stopBtn").addEventListener("click",function(){ if(abortController) abortController.abort(); });
+
+function needsKey(p){ if(p.id==="ollama"||p.id==="custom"||p.id==="acp") return false; return !getKey(p); }
+
+document.getElementById("composerForm").addEventListener("submit",function(e){ e.preventDefault(); sendCurrent(); });
+els.composerInput.addEventListener("keydown",function(e){ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendCurrent(); } });
+els.composerInput.addEventListener("input",function(){ var t=els.composerInput; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,180)+"px"; });
+
+function sendCurrent(){
+  if(isStreaming) return;
+  var text=els.composerInput.value.trim(); if(!text) return;
+  var chat=ensureChat();
+  var p=providerById(chat.provider);
+  if(needsKey(p)){ openSettings(p.name+" needs an API key before you can send. Add it below, tap Save, then send again."); return; }
+  if(p.id==="custom" && !getBase(p)){ openSettings("Custom needs a base URL before you can send. Add it below, tap Save, then send again."); return; }
+  if(!chat.model){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); els.modelInput.focus(); return; }
+  chat.messages.push({role:"user", content:text});
+  if(chat.title==="New chat" || !chat.messages.some(function(m,i){return m.role==="user" && i<chat.messages.length-1;})){ chat.title=text.length>44? text.slice(0,44)+"…" : text; }
+  els.composerInput.value=""; els.composerInput.style.height="auto";
+  saveState(); renderChatList(); renderMessages();
+  streamReply(chat, p);
+}
+
+function buildHistory(chat){
+  return chat.messages.filter(function(m){return m.role==="user"||m.role==="assistant";}).map(function(m){return {role:m.role, content:m.content};});
+}
+function pushError(chat, p, msg){
+  chat.messages.push({role:"error", content:p.name+": "+msg}); saveState(); renderMessages();
+}
+function streamReply(chat, p){
+  var assistantMsg={role:"assistant", content:"", providerName:p.name, model:chat.model};
+  chat.messages.push(assistantMsg); saveState(); renderMessages();
+  var inner=els.messagesInner; var lastEl=inner.lastElementChild;
+  var bodyEl=lastEl? lastEl.querySelector(".msg-body"):null;
+  if(bodyEl) bodyEl.innerHTML="<span class='typing'>Thinking…</span>";
+  setStreaming(true);
+  abortController=new AbortController();
+  var base=getBase(p).replace(/\/+$/,""); var key=getKey(p);
+  var history=buildHistory(chat).slice(0,-0); // includes user msg; assistant placeholder not in history builder? rebuild below
+  // buildHistory uses chat.messages which now includes empty assistant — filter it out:
+  history = chat.messages.filter(function(m){return (m.role==="user"||m.role==="assistant") && m!==assistantMsg;}).map(function(m){return {role:m.role, content:m.content};});
+  var request;
+  if(p.style==="anthropic"){
+    var msgs=history.filter(function(m){return m.role==="user"||m.role==="assistant";});
+    request=fetch(base+"/messages",{method:"POST",signal:abortController.signal,headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:chat.model,max_tokens:4096,system:chat.systemPrompt||undefined,messages:msgs,stream:true})});
+  } else {
+    var msgs2=[]; if(chat.systemPrompt) msgs2.push({role:"system",content:chat.systemPrompt});
+    history.forEach(function(m){msgs2.push(m);});
+    var headers={"Content-Type":"application/json"}; if(key) headers["Authorization"]="Bearer "+key;
+    if(p.id==="openrouter"){ headers["HTTP-Referer"]=location.origin; headers["X-Title"]="AnyModel Chat"; }
+    request=fetch(base+"/chat/completions",{method:"POST",signal:abortController.signal,headers:headers,body:JSON.stringify({model:chat.model,messages:msgs2,stream:true})});
+  }
+  request.then(function(res){
+    if(!res.ok){ return res.text().then(function(t){ throw new Error(extractError(t)||("HTTP "+res.status)); }); }
+    if(!res.body) throw new Error("This browser could not read the streamed reply.");
+    var reader=res.body.getReader(); var decoder=new TextDecoder(); var buffer=""; var gotAny=false;
+    function pump(){
+      return reader.read().then(function(result){
+        if(result.done){ finishStream(); return; }
+        buffer+=decoder.decode(result.value,{stream:true});
+        var parts=buffer.split("\n"); buffer=parts.pop();
+        parts.forEach(function(line){
+          line=line.trim(); if(!line) return;
+          var delta="";
+          if(p.style==="anthropic"){
+            if(line.indexOf("data:")!==0) return; var payload=line.slice(5).trim(); if(!payload||payload==="[DONE]") return;
+            try{ var j=JSON.parse(payload); if(j.type==="content_block_delta" && j.delta && typeof j.delta.text==="string") delta=j.delta.text; if(j.type==="error" && j.error) throw new Error(j.error.message||"Stream error"); }catch(e){ if(e.message && e.message!=="Unexpected end of JSON input") { /* ignore partial */ } }
+          } else {
+            if(line.indexOf("data:")!==0) return; var payload2=line.slice(5).trim(); if(payload2==="[DONE]") return; if(!payload2) return;
+            try{ var j2=JSON.parse(payload2); if(j2.choices && j2.choices[0] && j2.choices[0].delta && typeof j2.choices[0].delta.content==="string") delta=j2.choices[0].delta.content; }catch(e){}
+          }
+          if(delta){ gotAny=true; assistantMsg.content+=delta; if(bodyEl) bodyEl.innerHTML=renderMarkdown(assistantMsg.content); els.messages.scrollTop=els.messages.scrollHeight; }
+        });
+        return pump();
+      });
+    }
+    function finishStream(){
+      if(!gotAny && !assistantMsg.content){ chat.messages=chat.messages.filter(function(m){return m!==assistantMsg;}); pushError(chat,p,"The provider returned an empty reply. Check the model name and try again."); }
+      else { saveState(); renderMessages(); }
+      setStreaming(false); abortController=null;
+    }
+    return pump();
+  }).catch(function(err){
+    chat.messages=chat.messages.filter(function(m){return m!==assistantMsg || assistantMsg.content;});
+    if(err.name==="AbortError"){
+      if(assistantMsg.content){ saveState(); renderMessages(); } else { chat.messages=chat.messages.filter(function(m){return m!==assistantMsg;}); saveState(); renderMessages(); }
+    } else {
+      var msg=err.message||"Network or CORS failure — the provider could not be reached from this browser.";
+      if(assistantMsg.content){ assistantMsg.content+="\n\n[Stream interrupted: "+msg+"]"; saveState(); renderMessages(); }
+      else pushError(chat,p,msg+" If this is a CORS or network error, check the base URL, your connection, and (for Ollama) that OLLAMA_ORIGINS allows this page.");
+    }
+    setStreaming(false); abortController=null;
+  });
+}
+
+/* ---------- Init ---------- */
+renderProviderSelect();
+if(!state.chats.length){ createChat(); } else { if(!state.currentChatId || !currentChat()) state.currentChatId=state.chats[0].id; renderAll(); }
+saveState();
+</script>
+</body>
+</html>
