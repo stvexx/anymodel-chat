@@ -441,8 +441,9 @@ function renderMarkdown(src){
   var blocks=[]; var text=src||"";
   text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, function(m,lang,code){ blocks.push({code:code.replace(/\n$/,""), lang:/^[\w+-]{1,20}$/.test(lang||"")? lang : ""}); return "\u0000"+(blocks.length-1)+"\u0000"; });
   var esc = escapeHtml(text);
-  var lines = esc.split("\n"); var html=""; var inUl=false, inOl=false;
-  function closeLists(){ if(inUl){html+="</ul>";inUl=false;} if(inOl){html+="</ol>";inOl=false;} }
+  var lines = esc.split("\n"); var html=""; var inUl=false, inOl=false, inQuote=false;
+  function closeQuote(){ if(inQuote){ html+="</blockquote>"; inQuote=false; } }
+  function closeLists(keepQuote){ if(inUl){html+="</ul>";inUl=false;} if(inOl){html+="</ol>";inOl=false;} if(!keepQuote) closeQuote(); }
   function inline(s){
     s = s.replace(/`([^`]+)`/g,"<code>$1</code>");
     s = s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");
@@ -494,15 +495,15 @@ function renderMarkdown(src){
     }
     var h = t.match(/^(#{1,4})\s+(.*)$/);
     if(h){ closeLists(); var lvl=h[1].length; html+="<h"+lvl+">"+inline(h[2])+"</h"+lvl+">"; continue; }
-    if(/^&gt;\s?/.test(t)){ closeLists(); html+="<blockquote>"+inline(t.replace(/^&gt;\s?/,""))+"</blockquote>"; continue; }
+    if(/^&gt;\s?/.test(t)){ closeLists(true); if(!inQuote){ html+="<blockquote>"; inQuote=true; } else { html+="<br>"; } html+=inline(t.replace(/^&gt;\s?/,"")); continue; }
     var ul = t.match(/^[-*]\s+(.*)$/);
-    if(ul){ if(inOl){html+="</ol>";inOl=false;} if(!inUl){html+="<ul>";inUl=true;}
+    if(ul){ closeQuote(); if(inOl){html+="</ol>";inOl=false;} if(!inUl){html+="<ul>";inUl=true;}
       var task=ul[1].match(/^\[( |x|X)\]\s+(.*)$/);
       if(task) html+="<li class='task'><input type='checkbox' disabled"+(task[1].toLowerCase()==="x"?" checked":"")+"> "+inline(task[2])+"</li>";
       else html+="<li>"+inline(ul[1])+"</li>";
       continue; }
     var ol = t.match(/^\d+[.)]\s+(.*)$/);
-    if(ol){ if(inUl){html+="</ul>";inUl=false;} if(!inOl){html+="<ol>";inOl=true;} html+="<li>"+inline(ol[1])+"</li>"; continue; }
+    if(ol){ closeQuote(); if(inUl){html+="</ul>";inUl=false;} if(!inOl){html+="<ol>";inOl=true;} html+="<li>"+inline(ol[1])+"</li>"; continue; }
     if(t===""){ closeLists(); continue; }
     closeLists(); html+="<p>"+inline(line)+"</p>";
   }
@@ -592,7 +593,7 @@ function renameChat(chat){
 }
 function renderChatBar(){
   var chat=currentChat();
-  if(!chat || !chat.messages.length){ els.chatbar.classList.remove("show"); return; }
+  if(!chat){ els.chatbar.classList.remove("show"); return; }
   els.chatbar.classList.add("show");
   els.chatbarTitle.textContent=chat.title||"New chat";
   var t=chat.totals||{tin:0,tout:0,est:false};

@@ -301,5 +301,15 @@ console.log('— role coalescing with mixed content —');
   check('assistant strings concatenate', mixed[1].content === 'ok\n\nmore', JSON.stringify(mixed[1]));
 }
 
+console.log('— grouped blockquotes —');
+{
+  const q = sandbox.renderMarkdown('> first line\n> second line\n\nplain after');
+  check('consecutive quote lines form ONE blockquote', (q.match(/<blockquote>/g) || []).length === 1, q);
+  check('quote lines are joined inside it', q.includes('<blockquote>first line<br>second line</blockquote>'), q);
+  check('content after the quote is outside it', q.includes('</blockquote><p>plain after</p>'), q);
+  const two = sandbox.renderMarkdown('> one\n\n> two');
+  check('a blank line separates two quotes', (two.match(/<blockquote>/g) || []).length === 2, two);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1,5 +1,16 @@
 # AnyModel Chat — changelog
 
+## v3.9.1 — 30 December 2026
+
+- Multi-line blockquotes render as one quote (found while reviewing
+  the renderer; previously one box per line).
+- The chat bar (title, Find / Copy / Share) is now visible on empty
+  chats too — a live smoke test of v3.9 found it missing there while
+  the welcome text points at it.
+- Live smoke test of v3.9 on the published site passed: settings
+  (incl. budget + generation controls), composer, new chat and theme
+  switching all verified in a real browser.
+
 ## v3.9 — 30 December 2026
 
 - Markdown: strikethrough (~~text~~) and task lists (- [ ] / - [x])
