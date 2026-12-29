@@ -104,6 +104,10 @@ a{color:var(--primary)}
 .findbar input{flex:1;min-height:36px;border:1px solid var(--border);border-radius:9px;padding:6px 10px;background:var(--bg);font-size:14px;color:var(--text)}
 .findbar button{border:1px solid var(--border);background:var(--bg);border-radius:9px;min-width:36px;min-height:36px;font-size:14px;color:var(--text)}
 .find-count{font-size:12.5px;color:var(--muted);min-width:44px;text-align:center}
+.queuebar{display:none;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--border);background:var(--accent-soft);font-size:13px}
+.queuebar.show{display:flex}
+.queuebar span{flex:1}
+.queuebar button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 12px;min-height:30px;font-size:12.5px;font-weight:600;color:var(--text)}
 .msg-wrap.find-hit{background:var(--accent-soft);border-radius:14px}
 .msg-wrap.find-current{background:var(--accent-soft);border-radius:14px;box-shadow:inset 3px 0 0 var(--accent)}
 .msg-meta{font-size:11.5px;color:var(--muted);margin-top:8px}
@@ -256,6 +260,10 @@ a{color:var(--primary)}
 
     <div class="composer-wrap">
       <div class="pending-imgs" id="pendingImgs"></div>
+      <div class="queuebar" id="queuebar">
+        <span id="queueText"></span>
+        <button type="button" id="queueClearBtn">Clear queue</button>
+      </div>
       <form class="composer" id="composerForm">
         <button class="attach-btn" id="attachBtn" type="button" aria-label="Attach an image">📎</button>
         <button class="attach-btn" id="micBtn" type="button" aria-label="Voice input" style="display:none">🎙</button>
@@ -371,7 +379,7 @@ function msgCost(model, usage){
 
 var defaultState = function(){
   var models={}; PROVIDERS.forEach(function(p){ models[p.id]= p.models[0]||""; });
-  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", theme:"auto", compare:{enabled:false, provider:"gemini", model:"gemini-helium"}, snippets:[], gen:{}, chats:[], currentChatId:null, fetchedModels:{} };
+  return { keys:{}, bases:{ollama:"http://localhost:11434/v1", custom:"", acp:"http://localhost:8799/v1"}, lastProvider:"openrouter", models:models, systemPrompt:"", theme:"auto", compare:{enabled:false, provider:"gemini", model:"gemini-helium"}, snippets:[], gen:{}, drafts:{}, chats:[], currentChatId:null, fetchedModels:{} };
 };
 var state;
 try{ var raw=localStorage.getItem("anymodel.v1"); state = raw? JSON.parse(raw) : defaultState(); }catch(e){ state = defaultState(); }
@@ -383,6 +391,7 @@ if(typeof state.theme!=="string") state.theme="auto";
 if(!state.compare || typeof state.compare!=="object") state.compare={enabled:false, provider:"gemini", model:"gemini-helium"};
 if(!Array.isArray(state.snippets)) state.snippets=[];
 if(!state.gen || typeof state.gen!=="object") state.gen={};
+if(!state.drafts || typeof state.drafts!=="object") state.drafts={};
 state.chats.forEach(function(c){ if(!c.totals) c.totals={tin:0,tout:0,est:false}; });
 function saveState(){ try{ localStorage.setItem("anymodel.v1", JSON.stringify(state)); }catch(e){} }
 function getBase(p){ if(p.editableBase){ var b=(state.bases[p.id]||"").trim(); return b || p.base; } return p.base; }
@@ -625,7 +634,15 @@ function renderMessages(){
   els.messages.scrollTop=els.messages.scrollHeight;
   renderChatBar();
 }
-function renderAll(){ renderChatList(); syncTopBar(); syncCompareBar(); renderMessages(); }
+function renderAll(){ renderChatList(); syncTopBar(); syncCompareBar(); renderMessages(); restoreDraft(); }
+function restoreDraft(){
+  var chat=currentChat();
+  var v=chat? (state.drafts[chat.id]||"") : "";
+  if(els.composerInput.value!==v){
+    els.composerInput.value=v;
+    els.composerInput.dispatchEvent(new Event("input"));
+  }
+}
 
 /* ---------- Chats ---------- */
 function createChat(){
@@ -751,7 +768,7 @@ document.getElementById("exportAllBtn").addEventListener("click",function(){
   var backup={app:"AnyModel Chat", version:3, exportedAt:new Date().toISOString(),
     note:"API keys are NOT included in this backup.",
     systemPrompt:state.systemPrompt, theme:state.theme, models:state.models, bases:state.bases,
-    lastProvider:state.lastProvider, fetchedModels:state.fetchedModels, snippets:state.snippets, chats:state.chats};
+    lastProvider:state.lastProvider, fetchedModels:state.fetchedModels, snippets:state.snippets, drafts:state.drafts, chats:state.chats};
   downloadFile("anymodel-backup.json", JSON.stringify(backup,null,2), "application/json");
 });
 function mergeById(existing, imported){
@@ -782,6 +799,7 @@ document.getElementById("importReplaceBtn").addEventListener("click",function(){
   if(data.lastProvider) state.lastProvider=data.lastProvider;
   if(data.fetchedModels) state.fetchedModels=data.fetchedModels;
   if(Array.isArray(data.snippets)) state.snippets=data.snippets;
+  if(data.drafts && typeof data.drafts==="object") state.drafts=data.drafts;
   state.currentChatId= state.chats.length? state.chats[0].id : null;
   applyTheme(); saveState(); renderAll();
   closeImport();
@@ -1126,39 +1144,83 @@ function needsKey(p){ if(p.id==="ollama"||p.id==="custom"||p.id==="acp") return 
 document.getElementById("composerForm").addEventListener("submit",function(e){ e.preventDefault(); sendCurrent(); });
 els.composerInput.addEventListener("keydown",function(e){ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendCurrent(); } });
 els.composerInput.addEventListener("input",function(){ var t=els.composerInput; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,180)+"px"; });
+var lastDraftSave=0;
+els.composerInput.addEventListener("input",function(){
+  var chat=currentChat(); if(!chat) return;
+  var v=els.composerInput.value;
+  if(v) state.drafts[chat.id]=v; else delete state.drafts[chat.id];
+  var now=Date.now();
+  if(now-lastDraftSave>3000){ lastDraftSave=now; saveState(); }
+});
+els.composerInput.addEventListener("blur",function(){ saveState(); });
 document.addEventListener("keydown",function(e){
   if((e.ctrlKey||e.metaKey) && (e.key==="k"||e.key==="K")){ e.preventDefault(); createChat(); closeSidebarMobile(); }
   if((e.ctrlKey||e.metaKey) && e.key==="/"){ e.preventDefault(); els.composerInput.focus(); }
 });
 
+var sendQueue=[];
+function renderQueue(){
+  var bar=document.getElementById("queuebar");
+  if(!sendQueue.length){ bar.classList.remove("show"); return; }
+  document.getElementById("queueText").textContent=sendQueue.length+(sendQueue.length===1?" message":" messages")+" queued — sent automatically when the current reply finishes.";
+  bar.classList.add("show");
+}
+document.getElementById("queueClearBtn").addEventListener("click",function(){ sendQueue=[]; renderQueue(); });
+function drainQueue(){
+  if(isStreaming || !sendQueue.length) return;
+  var item=sendQueue.shift(); renderQueue();
+  var chat=null;
+  state.chats.forEach(function(c){ if(c.id===item.chatId) chat=c; });
+  if(!chat){ drainQueue(); return; }
+  if(state.currentChatId!==chat.id) state.currentChatId=chat.id;
+  if(!dispatchSend(chat, item.text, item.images)){
+    /* Could not send (e.g. a key is missing): keep the message queued
+       rather than dropping it; it retries when the next reply cycle in
+       this chat completes. */
+    sendQueue.unshift(item); renderQueue();
+  }
+}
 function sendCurrent(){
-  if(isStreaming) return;
   var text=els.composerInput.value.trim();
   if(!text && !pendingImages.length) return;
   var chat=ensureChat();
+  if(isStreaming){
+    sendQueue.push({chatId:chat.id, text:text, images:pendingImages.slice()});
+    if(state.drafts) delete state.drafts[chat.id];
+    pendingImages=[]; renderPendingImages();
+    els.composerInput.value=""; els.composerInput.style.height="auto";
+    renderQueue();
+    return;
+  }
+  if(dispatchSend(chat, text, pendingImages.slice())){
+    pendingImages=[]; renderPendingImages();
+    els.composerInput.value=""; els.composerInput.style.height="auto";
+  }
+}
+function dispatchSend(chat, text, images){
   var p=providerById(chat.provider);
-  if(needsKey(p)){ openSettings(p.name+" needs an API key before you can send. Add it below, tap Save, then send again."); return; }
-  if(p.id==="custom" && !getBase(p)){ openSettings("Custom needs a base URL before you can send. Add it below, tap Save, then send again."); return; }
-  if(!chat.model){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); els.modelInput.focus(); return; }
+  if(needsKey(p)){ openSettings(p.name+" needs an API key before you can send. Add it below, tap Save, then send again."); return false; }
+  if(p.id==="custom" && !getBase(p)){ openSettings("Custom needs a base URL before you can send. Add it below, tap Save, then send again."); return false; }
+  if(!chat.model){ showFetchStatus("Type a model name in the top bar first, or tap Fetch models.","error"); els.modelInput.focus(); return false; }
   var userMsg={role:"user", content:text, ts:Date.now()};
-  if(pendingImages.length) userMsg.images=pendingImages.slice();
+  if(images && images.length) userMsg.images=images;
+  if(state.drafts) delete state.drafts[chat.id];
   chat.messages.push(userMsg);
   if(chat.title==="New chat"){ chat.title=(text||"Image chat").length>44? (text||"Image chat").slice(0,44)+"…" : (text||"Image chat"); }
-  pendingImages=[]; renderPendingImages();
-  els.composerInput.value=""; els.composerInput.style.height="auto";
   saveState(); renderChatList(); renderMessages();
   var cmp=state.compare;
   var wantCompare = cmp && cmp.enabled && cmp.model &&
     !(cmp.provider===chat.provider && cmp.model===chat.model);
-  if(!wantCompare){ streamReply(chat, p); return; }
+  if(!wantCompare){ streamReply(chat, p); return true; }
   streamReply(chat, p, { onDone: function(){
     var p2=providerById(cmp.provider);
-    if(needsKey(p2)){ showFetchStatus("Compare skipped: "+p2.name+" needs an API key first.","error"); return; }
-    if(p2.id==="custom" && !getBase(p2)){ showFetchStatus("Compare skipped: the Custom provider needs a base URL first.","error"); return; }
+    if(needsKey(p2)){ showFetchStatus("Compare skipped: "+p2.name+" needs an API key first.","error"); drainQueue(); return; }
+    if(p2.id==="custom" && !getBase(p2)){ showFetchStatus("Compare skipped: the Custom provider needs a base URL first.","error"); drainQueue(); return; }
     var firstReply=null;
     for(var i=chat.messages.length-1;i>=0;i--){ if(chat.messages[i].role==="assistant"){ firstReply=chat.messages[i]; break; } }
     streamReply(chat, p2, { model: cmp.model, skip: firstReply });
   }});
+  return true;
 }
 
 function buildApiMessages(chat, style, skipMsg){
@@ -1301,6 +1363,7 @@ function streamReply(chat, p, opts){
       }
       var doneCb=opts.onDone; opts.onDone=null;
       if(doneCb) setTimeout(doneCb, 0);
+      else drainQueue();
     }
     return pump();
   }).catch(function(err){
@@ -1317,6 +1380,7 @@ function streamReply(chat, p, opts){
     /* Do not chain the compare request when the user pressed Stop. */
     var doneCb2 = err.name==="AbortError" ? null : opts.onDone; opts.onDone=null;
     if(doneCb2) setTimeout(doneCb2, 0);
+    else if(err.name!=="AbortError") drainQueue();
   });
 }
 

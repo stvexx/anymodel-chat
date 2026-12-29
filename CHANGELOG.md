@@ -1,5 +1,15 @@
 # AnyModel Chat — changelog
 
+## v3.7 — 30 December 2026
+
+- **Message queueing**: while a reply streams, Send queues your next
+  message and delivers it automatically when the reply (or compare
+  pair) finishes. Stop keeps the queue; a failed send re-queues rather
+  than dropping your text.
+- **Per-chat drafts**: the composer text is saved per chat and
+  restored when you switch back; drafts ride along in backups.
+- Bridge: `bridge.config.json.example` for custom agents/variants.
+
 ## v3.6 — 30 December 2026
 
 - **Backup import is no longer all-or-nothing**: importing offers

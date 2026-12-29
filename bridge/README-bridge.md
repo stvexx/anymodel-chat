@@ -158,7 +158,8 @@ built-in one).
 | `codex` | `npx -y @zed-industries/codex-acp` | Unverified — not installed on the build machine. Zed's published ACP adapter for Codex. First use downloads it via `npx`. |
 
 To change a command or add an agent, create `bridge.config.json` next to
-`bridge.mjs`, for example:
+`bridge.mjs` — or copy `bridge.config.json.example` and edit it. For
+example:
 
 ```json
 { "agents": { "vibe": { "command": "vibe-acp", "args": [] } } }
