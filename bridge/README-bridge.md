@@ -293,6 +293,29 @@ Still unverified, unchanged from v2: a real signed-in agent's replies
 bridge's side of the protocol completely; the agent's side is each CLI's
 own ACP implementation.
 
+## Troubleshooting
+
+- **The app says the bridge cannot be reached, or the browser console
+  mentions `x-anymodel-chat-id` is not allowed.** The bridge program on
+  the computer is an old version. Replace `bridge.mjs` with the current
+  one from this folder, stop the old `node.exe` in Task Manager, and
+  start the bridge again.
+- **An agent shows "command NOT FOUND on PATH" in the bridge window**
+  (or `false` in the `agents` map at http://localhost:8799/health).
+  The CLI is not installed, or it is installed but its folder is not on
+  the PATH. Install it, or fix the PATH, then restart the bridge.
+- **The app gets 401 errors.** The bridge is running with a
+  `BRIDGE_TOKEN`; the token goes in the app's "Subscriptions (ACP
+  bridge)" API-key field.
+- **The agent answers with a sign-in error.** The bridge cannot sign in
+  for you: run the agent's CLI once in a terminal (e.g. `gemini`, or
+  `vibe`) and complete its sign-in there; the bridge inherits it.
+- **You changed the model inside the agent CLI but the app still uses
+  the old one.** Sessions are per chat and keep their context; use the
+  app's session reset (or `DELETE /sessions?chat_id=...`) — or pick one
+  of the bridge's pinned model variants (e.g. `gemini-helium`) in the
+  app instead.
+
 ## Start automatically with Windows
 
 So you never have to start the bridge by hand:

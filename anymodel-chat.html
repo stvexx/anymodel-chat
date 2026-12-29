@@ -256,6 +256,7 @@ a{color:var(--primary)}
       <button type="button" id="shareChatBtn">Share</button>
       <button type="button" id="promptChatBtn">System prompt</button>
       <button type="button" id="renameChatBtn">Rename</button>
+      <button type="button" id="resetSessionBtn" hidden>Reset session</button>
     </div>
 
     <div class="findbar" id="findbar">
@@ -355,7 +356,7 @@ a{color:var(--primary)}
 <script>
 var PROVIDERS = [
   {id:"openrouter", name:"OpenRouter", base:"https://openrouter.ai/api/v1", style:"openai", keyPlaceholder:"sk-or-… — get a key at openrouter.ai", note:"One key reaches hundreds of models. Use Fetch models for the current list.", models:["google/gemini-helium","openai/gpt-6.3-astra","anthropic/claude-opus-5.5","openai/gpt-6.2-sol","anthropic/claude-sonnet-5.5","google/gemini-4-neon"]},
-  {id:"gemini", name:"Google Gemini", base:"https://generativelanguage.googleapis.com/v1beta/openai/", style:"openai", keyPlaceholder:"AIza… — get a key in Google AI Studio", note:"Uses Google's OpenAI-compatible endpoint; the key is sent as a Bearer token.", models:["gemini-helium","gemini-4-neon","gemini-4-carbon","gemini-2.5-pro","gemini-2.5-flash"]},
+  {id:"gemini", name:"Google Gemini", base:"https://generativelanguage.googleapis.com/v1beta/openai/", style:"openai", keyPlaceholder:"AIza… — get a key in Google AI Studio", note:"Uses Google's OpenAI-compatible endpoint; the key is sent as a Bearer token.", models:["gemini-helium","gemini-4-neon","gemini-4-carbon","gemini-4-hydrogen","gemini-2.5-pro","gemini-2.5-flash"]},
   {id:"mistral", name:"Mistral", base:"https://api.mistral.ai/v1", style:"openai", keyPlaceholder:"Mistral API key from La Plateforme", note:"This takes a Mistral API key from La Plateforme; a Mistral Vibe subscription is not an API key.", models:["mistral-large-latest","mistral-medium-latest","mistral-small-latest","open-mistral-nemo"]},
   {id:"openai", name:"OpenAI (ChatGPT models)", base:"https://api.openai.com/v1", style:"openai", keyPlaceholder:"sk-… — get a key at platform.openai.com", note:"", models:["gpt-6.3-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-4o","gpt-4o-mini"]},
   {id:"anthropic", name:"Anthropic (Claude)", base:"https://api.anthropic.com/v1", style:"anthropic", keyPlaceholder:"sk-ant-… — get a key at console.anthropic.com", note:"", models:["claude-opus-5.5","claude-sonnet-5.5","claude-fable-5.2","claude-sonnet-4-20250514"]},
@@ -596,6 +597,7 @@ function renderChatBar(){
   if(!chat){ els.chatbar.classList.remove("show"); return; }
   els.chatbar.classList.add("show");
   els.chatbarTitle.textContent=chat.title||"New chat";
+  document.getElementById("resetSessionBtn").hidden = chat.provider!=="acp";
   var t=chat.totals||{tin:0,tout:0,est:false};
   var parts=[];
   if(chat.systemPrompt) parts.push("custom system prompt");
@@ -814,6 +816,15 @@ document.getElementById("exportChatBtn").addEventListener("click",function(){
 document.getElementById("copyChatBtn").addEventListener("click",function(){
   var chat=currentChat(); if(!chat) return;
   copyText(chatToMarkdown(chat), this);
+});
+document.getElementById("resetSessionBtn").addEventListener("click",function(){
+  var chat=currentChat(); if(!chat || chat.provider!=="acp") return;
+  var p=providerById("acp"); var base=getBase(p).replace(/\/+$/,"").replace(/\/v1$/,""); var key=getKey(p);
+  var btn=this; btn.disabled=true;
+  fetch(base+"/sessions?chat_id="+encodeURIComponent(chat.id),{method:"DELETE",headers: key? {"Authorization":"Bearer "+key} : {}})
+    .then(function(r){ btn.textContent = r.ok? "Session reset ✓" : "Reset failed"; })
+    .catch(function(){ btn.textContent="Reset failed"; })
+    .finally(function(){ setTimeout(function(){ btn.textContent="Reset session"; btn.disabled=false; },1600); });
 });
 (function(){
   var sb=document.getElementById("shareChatBtn");

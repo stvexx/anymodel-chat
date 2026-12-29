@@ -1,5 +1,16 @@
 # AnyModel Chat — changelog
 
+## v3.9.2 — 30 December 2026
+
+- **Reset session** button for subscription (ACP) chats: clears the
+  bridge-side agent session for the chat, so the next message starts
+  the agent fresh (e.g. after changing the model inside the agent CLI).
+- Gemini preset list gains gemini-4-hydrogen (its price row already
+  existed).
+- Bridge README gains a Troubleshooting section covering the five
+  failure modes actually seen: old bridge version, command not on
+  PATH, 401 token placement, agent sign-in, stale sessions.
+
 ## v3.9.1 — 30 December 2026
 
 - Multi-line blockquotes render as one quote (found while reviewing
