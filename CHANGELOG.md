@@ -1,5 +1,14 @@
 # AnyModel Chat — changelog
 
+## v3.9.3 — 30 December 2026
+
+- Fixed chat cost accounting: the chat bar now prices each reply at
+  the model that actually produced it (replies have always recorded
+  their model), instead of pricing all history at the chat's current
+  model. This matters most in compare mode and after switching models
+  mid-chat.
+- Test suites: 76 app checks + 31 bridge checks, all passing.
+
 ## v3.9.2 — 30 December 2026
 
 - **Reset session** button for subscription (ACP) chats: clears the

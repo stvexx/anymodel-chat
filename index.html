@@ -390,6 +390,17 @@ function msgCost(model, usage){
   if(!usage) return null; var pr=priceFor(model); if(!pr) return null;
   return (usage.in||0)/1000000*pr.pin + (usage.out||0)/1000000*pr.pout;
 }
+function chatCost(chat){
+  // Sum per-message costs, each priced at the model that actually
+  // answered — the chat's current model may have changed mid-chat.
+  var sum=0, any=false;
+  (chat.messages||[]).forEach(function(m){
+    if(m.role!=="assistant" || !m.usage) return;
+    var c=msgCost(m.model||chat.model, m.usage);
+    if(c!=null){ sum+=c; any=true; }
+  });
+  return any? sum : null;
+}
 
 var defaultState = function(){
   var models={}; PROVIDERS.forEach(function(p){ models[p.id]= p.models[0]||""; });
@@ -604,7 +615,7 @@ function renderChatBar(){
   if(chat.provider==="acp") parts.push("subscription — no per-token cost");
   else if(t.tin||t.tout){
     var s=fmtTokens(t.tin)+" in · "+fmtTokens(t.tout)+" out";
-    var c=msgCost(chat.model,{in:t.tin,out:t.tout});
+    var c=chatCost(chat);
     if(c!=null) s+=" · "+(t.est?"~":"")+fmtCost(c);
     else if(t.est) s="~"+s;
     parts.push(s);

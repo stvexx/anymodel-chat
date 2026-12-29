@@ -311,5 +311,33 @@ console.log('— grouped blockquotes —');
   check('a blank line separates two quotes', (two.match(/<blockquote>/g) || []).length === 2, two);
 }
 
+console.log('— number formatting —');
+{
+  check('fmtTokens small', sandbox.fmtTokens(999) === '999');
+  check('fmtTokens thousands', sandbox.fmtTokens(1000) === '1.0k' && sandbox.fmtTokens(42500) === '42.5k');
+  check('fmtTokens millions', sandbox.fmtTokens(1500000) === '1.50M');
+  check('fmtTokens null is 0', sandbox.fmtTokens(null) === '0');
+  check('fmtCost zero', sandbox.fmtCost(0) === '$0');
+  check('fmtCost sub-cent keeps 4 decimals', sandbox.fmtCost(0.0042) === '$0.0042');
+  check('fmtCost cents keep 3 decimals', sandbox.fmtCost(0.5) === '$0.500');
+  check('fmtCost dollars keep 2 decimals', sandbox.fmtCost(12.345) === '$12.35');
+  check('fmtCost of nothing is empty', sandbox.fmtCost(null) === '' && sandbox.fmtCost(undefined) === '');
+}
+
+console.log('— per-message chat cost (chatCost) —');
+{
+  const chat = { model: 'gemini-4-neon', messages: [
+    { role: 'user', content: 'hi' },
+    { role: 'assistant', model: 'gemini-helium', usage: { in: 1_000_000, out: 1_000_000 } },
+    { role: 'assistant', model: 'gemini-4-neon', usage: { in: 1_000_000, out: 0 } },
+    { role: 'assistant', content: 'no usage recorded' },
+  ]};
+  const c = sandbox.chatCost(chat);
+  check('each reply is priced at its own model', Math.abs(c - (1.50 + 7.50 + 3.00)) < 1e-9, String(c));
+  check('chat with no priced usage costs null', sandbox.chatCost({ model: 'x', messages: [] }) === null);
+  const legacy = { model: 'gemini-helium', messages: [{ role: 'assistant', usage: { in: 1_000_000, out: 0 } }] };
+  check('messages without a model fall back to the chat model', Math.abs(sandbox.chatCost(legacy) - 1.50) < 1e-9);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
