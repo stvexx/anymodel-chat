@@ -1,5 +1,12 @@
 # AnyModel Chat — changelog
 
+## v3.9.14 — 30 December 2026
+
+- Angle-bracket autolinks render as links: `<https://…>` in a
+  reply was shown as literal text before; it now becomes a
+  normal link, and `<name@example.ee>` becomes a mailto link.
+  Plain `<`/`>` comparisons in text stay literal. Covered by tests.
+
 ## v3.9.13 — 30 December 2026
 
 - Inline code spans now stay literal: formatting markers

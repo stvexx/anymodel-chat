@@ -565,5 +565,16 @@ console.log('— dated export filenames —');
   check('single-digit month and day are zero-padded', sandbox.exportName('anymodel-chats', 'md', new Date(2027, 0, 3).getTime()) === 'anymodel-chats-2027-01-03.md');
 }
 
+console.log('— angle-bracket autolinks —');
+{
+  const url = sandbox.renderMarkdown('see <https://example.com/page> now');
+  check('a <url> autolink becomes a link', url.includes('<a href="https://example.com/page"') && url.includes('>https://example.com/page</a>'), url);
+  check('no literal angle brackets remain', !url.includes('&lt;https'), url);
+  const mail = sandbox.renderMarkdown('write to <tere@example.ee> please');
+  check('an <email> autolink becomes a mailto link', mail.includes('<a href="mailto:tere@example.ee">tere@example.ee</a>'), mail);
+  const notLink = sandbox.renderMarkdown('a < b and c > d');
+  check('plain < > comparisons stay literal text', !notLink.includes('<a '), notLink);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

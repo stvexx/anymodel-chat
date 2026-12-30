@@ -348,7 +348,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
-    <div class="note" style="text-align:center">AnyModel Chat v3.9.13 · keys and chats never leave this device</div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.14 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -469,6 +469,8 @@ function renderMarkdown(src){
     s = s.replace(/(^|[^_])_([^_\n]+)_/g,"$1<em>$2</em>");
     s = s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s()]+(?:\([^\s)]*\)[^\s()]*)*)\)/g,'<img class="md-img" src="$2" alt="$1" loading="lazy">');
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s()]+(?:\([^\s)]*\)[^\s()]*)*)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/&lt;(https?:\/\/[^\s]+?)&gt;/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/&lt;([\w.+-]+@[\w-]+(?:\.[\w-]+)+)&gt;/g,'<a href="mailto:$1">$1</a>');
     s = linkify(s);
     return s.replace(/\u0001(\d+)\u0001/g,function(m,n){ return "<code>"+codes[+n]+"</code>"; });
   }
