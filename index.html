@@ -122,8 +122,8 @@ a{color:var(--primary)}
 .msg-actions button:hover{background:var(--surface2);color:var(--ink)}
 .msg-body p{margin:0 0 10px}.msg-body p:last-child{margin-bottom:0}
 .msg-body img.md-img{max-width:100%;max-height:420px;border-radius:10px;display:block;margin:8px 0}
-.msg-body h1,.msg-body h2,.msg-body h3,.msg-body h4{margin:14px 0 6px;line-height:1.25}
-.msg-body h1{font-size:20px}.msg-body h2{font-size:18px}.msg-body h3{font-size:16px}
+.msg-body h1,.msg-body h2,.msg-body h3,.msg-body h4,.msg-body h5,.msg-body h6{margin:14px 0 6px;line-height:1.25}
+.msg-body h1{font-size:20px}.msg-body h2{font-size:18px}.msg-body h3{font-size:16px}.msg-body h5{font-size:14px}.msg-body h6{font-size:13px}
 .msg-body ul,.msg-body ol{margin:6px 0 10px;padding-left:22px}
 .msg-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--surface2);padding:2px 5px;border-radius:6px}
 .msg-body pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px;overflow-x:auto;margin:10px 0;position:relative}
@@ -348,7 +348,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
-    <div class="note" style="text-align:center">AnyModel Chat v3.9.7 · keys and chats never leave this device</div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.8 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -515,7 +515,7 @@ function renderMarkdown(src){
       }
       html+="</tbody></table>"; continue;
     }
-    var h = t.match(/^(#{1,4})\s+(.*)$/);
+    var h = t.match(/^(#{1,6})\s+(.*)$/);
     if(h){ closeLists(); var lvl=h[1].length; html+="<h"+lvl+">"+inline(h[2])+"</h"+lvl+">"; continue; }
     if(/^([-*_])(\s*\1){2,}$/.test(t)){ closeLists(); html+="<hr>"; continue; }
     if(/^&gt;\s?/.test(t)){ closeLists(true); if(!inQuote){ html+="<blockquote>"; inQuote=true; } else { html+="<br>"; } html+=inline(t.replace(/^&gt;\s?/,"")); continue; }

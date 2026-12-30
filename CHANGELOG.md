@@ -1,5 +1,12 @@
 # AnyModel Chat — changelog
 
+## v3.9.8 — 30 December 2026
+
+- Markdown headings now cover all six levels: `#####` and
+  `######` rendered as literal paragraphs before and now emit
+  `<h5>`/`<h6>` (with matching styles); seven or more `#` still
+  stay a paragraph. Covered by tests.
+
 ## v3.9.7 — 30 December 2026
 
 - Markdown tables now honour column alignment from the separator

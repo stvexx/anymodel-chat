@@ -364,6 +364,16 @@ console.log('— horizontal rules —');
   check('a list item is not mistaken for a rule', sandbox.renderMarkdown('- buy milk').includes('<li>buy milk</li>'), sandbox.renderMarkdown('- buy milk'));
 }
 
+console.log('— heading levels —');
+{
+  check('h5 renders as a heading', sandbox.renderMarkdown('##### Deep section') === '<h5>Deep section</h5>', sandbox.renderMarkdown('##### Deep section'));
+  check('h6 renders as a heading', sandbox.renderMarkdown('###### Deepest') === '<h6>Deepest</h6>', sandbox.renderMarkdown('###### Deepest'));
+  check('h1–h4 still render as before',
+    sandbox.renderMarkdown('# A') === '<h1>A</h1>' && sandbox.renderMarkdown('#### D') === '<h4>D</h4>');
+  check('seven hashes stay a paragraph (not a heading)', sandbox.renderMarkdown('####### too deep') === '<p>####### too deep</p>', sandbox.renderMarkdown('####### too deep'));
+  check('inline formatting works in an h5', sandbox.renderMarkdown('##### a **bold** bit') === '<h5>a <strong>bold</strong> bit</h5>', sandbox.renderMarkdown('##### a **bold** bit'));
+}
+
 console.log('— number formatting —');
 {
   check('fmtTokens small', sandbox.fmtTokens(999) === '999');
