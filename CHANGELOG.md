@@ -1,5 +1,12 @@
 # AnyModel Chat — changelog
 
+## v3.9.6 — 30 December 2026
+
+- Ordered lists that don't start at 1 (e.g. a reply continuing a
+  numbered list from `3.`) now keep their numbering via the
+  `<ol start>` attribute, with both `.` and `)` delimiters; a list
+  starting at 1 renders exactly as before. Covered by tests.
+
 ## v3.9.5 — 30 December 2026
 
 - Markdown images (`![alt](https://…)`) now render as images in

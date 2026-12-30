@@ -348,7 +348,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
-    <div class="note" style="text-align:center">AnyModel Chat v3.9.5 · keys and chats never leave this device</div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.6 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -519,8 +519,8 @@ function renderMarkdown(src){
       if(task) html+="<li class='task'><input type='checkbox' disabled"+(task[1].toLowerCase()==="x"?" checked":"")+"> "+inline(task[2])+"</li>";
       else html+="<li>"+inline(ul[1])+"</li>";
       continue; }
-    var ol = t.match(/^\d+[.)]\s+(.*)$/);
-    if(ol){ closeQuote(); if(inUl){html+="</ul>";inUl=false;} if(!inOl){html+="<ol>";inOl=true;} html+="<li>"+inline(ol[1])+"</li>"; continue; }
+    var ol = t.match(/^(\d+)[.)]\s+(.*)$/);
+    if(ol){ closeQuote(); if(inUl){html+="</ul>";inUl=false;} if(!inOl){ var startN=parseInt(ol[1],10); html+="<ol"+(startN!==1? " start='"+startN+"'" : "")+">"; inOl=true; } html+="<li>"+inline(ol[2])+"</li>"; continue; }
     if(t===""){ closeLists(); continue; }
     closeLists(); html+="<p>"+inline(line)+"</p>";
   }

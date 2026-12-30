@@ -75,6 +75,14 @@ console.log('— markdown renderer —');
   check('heading renders', md('# Title').includes('<h1>Title</h1>'), md('# Title'));
   check('list items group into one <ul>',
     (md('- one\n- two').match(/<ul>/g) || []).length === 1 && md('- one\n- two').includes('<li>one</li>'));
+  check('ordered list starting at 1 has no start attribute',
+    md('1. one\n2. two') === '<ol><li>one</li><li>two</li></ol>', md('1. one\n2. two'));
+  check('ordered list starting at 3 keeps its numbering',
+    md('3. three\n4. four') === "<ol start='3'><li>three</li><li>four</li></ol>", md('3. three\n4. four'));
+  check('ordered list with ) delimiter keeps its start too',
+    md('5) five\n6) six') === "<ol start='5'><li>five</li><li>six</li></ol>", md('5) five\n6) six'));
+  check('a second ordered list gets its own start, not the first one\u2019s',
+    md('7. a\n\ntext\n\n2. b') === "<ol start='7'><li>a</li></ol><p>text</p><ol start='2'><li>b</li></ol>", md('7. a\n\ntext\n\n2. b'));
   check('link renders', md('[x](https://a.b/c)').includes('<a href="https://a.b/c"'), md('[x](https://a.b/c)'));
   check('raw HTML is escaped', !md('hi <script>alert(1)</script>').includes('<script>'), md('hi <script>alert(1)</script>'));
   const fenced = md('```js\nvar x = "<tag>";\n```');
