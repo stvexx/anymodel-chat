@@ -1,5 +1,12 @@
 # AnyModel Chat — changelog
 
+## v3.9.7 — 30 December 2026
+
+- Markdown tables now honour column alignment from the separator
+  row (`:---` left, `---:` right, `:---:` center), applied to both
+  header and body cells; columns without colons render exactly as
+  before. Covered by tests.
+
 ## v3.9.6 — 30 December 2026
 
 - Ordered lists that don't start at 1 (e.g. a reply continuing a

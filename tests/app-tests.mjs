@@ -281,6 +281,16 @@ console.log('— markdown tables —');
     bareThenText.includes('<td>1</td>') && bareThenText.includes('<p>plain after</p>'), bareThenText);
   const notBare = sandbox.renderMarkdown('a | b\n---');
   check('a pipe line followed by a plain --- rule is not a table', !notBare.includes('<table>') && notBare.includes('<hr>'), notBare);
+  const aligned = sandbox.renderMarkdown('| Name | Price | Note |\n|:---|---:|:---:|\n| Helium | $1.50 | mid |');
+  check('separator colons set column alignment on head and body cells',
+    aligned.includes("<th style='text-align:left'>Name</th>") && aligned.includes("<th style='text-align:right'>Price</th>") &&
+    aligned.includes("<th style='text-align:center'>Note</th>") && aligned.includes("<td style='text-align:right'>$1.50</td>") &&
+    aligned.includes("<td style='text-align:center'>mid</td>"), aligned);
+  check('a plain separator leaves cells without alignment (unchanged output)',
+    html.includes('<th>Name</th>') && html.includes('<td>Helium</td>'), html);
+  const mixedAlign = sandbox.renderMarkdown('A | B\n--- | ---:\n1 | 2');
+  check('columns without colons stay unaligned next to aligned ones',
+    mixedAlign.includes('<th>A</th>') && mixedAlign.includes("<th style='text-align:right'>B</th>") && mixedAlign.includes("<td style='text-align:right'>2</td>"), mixedAlign);
 }
 
 console.log('— markdown extras: strikethrough + task lists —');

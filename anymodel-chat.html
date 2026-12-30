@@ -348,7 +348,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
-    <div class="note" style="text-align:center">AnyModel Chat v3.9.6 · keys and chats never leave this device</div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.7 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -498,14 +498,20 @@ function renderMarkdown(src){
     if(blockMatch){ closeLists(); html+=codeBlock(+blockMatch[1]); continue; }
     if(t.indexOf("|")!==-1 && i+1<lines.length && isTableSep(lines[i+1].trim())){
       closeLists();
-      var headCells=splitRow(t); i++;
-      html+="<table><thead><tr>"+headCells.map(function(c){ return "<th>"+inline(c)+"</th>"; }).join("")+"</tr></thead><tbody>";
+      var headCells=splitRow(t);
+      var aligns=splitRow(lines[i+1].trim()).map(function(c){
+        var l=c.charAt(0)===":", r=c.charAt(c.length-1)===":";
+        return l&&r? "center" : r? "right" : l? "left" : "";
+      });
+      function cellAlign(idx){ return aligns[idx]? " style='text-align:"+aligns[idx]+"'" : ""; }
+      i++;
+      html+="<table><thead><tr>"+headCells.map(function(c,idx){ return "<th"+cellAlign(idx)+">"+inline(c)+"</th>"; }).join("")+"</tr></thead><tbody>";
       while(i+1<lines.length){
         var nt=lines[i+1].trim();
         if(nt.indexOf("|")===-1) break;
         i++;
         var rowCells=splitRow(nt);
-        html+="<tr>"+rowCells.map(function(c){ return "<td>"+inline(c)+"</td>"; }).join("")+"</tr>";
+        html+="<tr>"+rowCells.map(function(c,idx){ return "<td"+cellAlign(idx)+">"+inline(c)+"</td>"; }).join("")+"</tr>";
       }
       html+="</tbody></table>"; continue;
     }
