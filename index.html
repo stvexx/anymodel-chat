@@ -624,10 +624,10 @@ function renameChat(chat){
 }
 function renderChatBar(){
   var chat=currentChat();
-  if(!chat){ els.chatbar.classList.remove("show"); document.title="AnyModel Chat"; return; }
+  if(!chat){ els.chatbar.classList.remove("show"); if(!titleAlert) document.title="AnyModel Chat"; return; }
   els.chatbar.classList.add("show");
   els.chatbarTitle.textContent=chat.title||"New chat";
-  document.title=(chat.title||"New chat")+" · AnyModel Chat";
+  if(!titleAlert) document.title=(chat.title||"New chat")+" · AnyModel Chat";
   document.getElementById("resetSessionBtn").hidden = chat.provider!=="acp";
   var t=chat.totals||{tin:0,tout:0,est:false};
   var parts=[];
@@ -1272,6 +1272,7 @@ findInput.addEventListener("keydown",function(e){
 
 /* ---------- Sending / streaming ---------- */
 var abortController=null; var isStreaming=false;
+var titleAlert=false; /* a reply finished while the tab was hidden */
 function setStreaming(on){
   isStreaming=on;
   els.stopBtn.style.display=on?"block":"none";
@@ -1284,6 +1285,7 @@ function needsKey(p){ if(p.id==="ollama"||p.id==="custom"||p.id==="acp") return 
 document.getElementById("composerForm").addEventListener("submit",function(e){ e.preventDefault(); sendCurrent(); });
 els.composerInput.addEventListener("keydown",function(e){ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendCurrent(); } });
 els.composerInput.addEventListener("input",function(){ var t=els.composerInput; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,180)+"px"; });
+document.addEventListener("visibilitychange",function(){ if(!document.hidden && titleAlert){ titleAlert=false; renderChatBar(); } });
 var lastDraftSave=0;
 els.composerInput.addEventListener("input",function(){
   var chat=currentChat(); if(!chat) return;
@@ -1522,6 +1524,7 @@ function streamReply(chat, p, opts){
           if(assistantMsg.usage.est) chat.totals.est=true;
         }
         saveState(); renderMessages();
+        if(document.hidden){ titleAlert=true; document.title="✓ Reply ready · "+(chat.title||"New chat"); }
       }
       var doneCb=opts.onDone; opts.onDone=null;
       if(doneCb) setTimeout(doneCb, 0);
