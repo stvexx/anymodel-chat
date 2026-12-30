@@ -171,6 +171,13 @@ function commandOnPath(cmd) {
 }
 const AGENT_FOUND = {};
 for (const [id, a] of Object.entries(AGENTS)) AGENT_FOUND[id] = commandOnPath(a.command);
+/* /health recomputes this live, so installing an agent CLI while the
+   bridge runs is picked up without a restart. */
+function agentsFound() {
+  const out = {};
+  for (const [id, a] of Object.entries(AGENTS)) out[id] = commandOnPath(a.command);
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -599,7 +606,7 @@ const server = http.createServer(async (req, res) => {
       uptime_s: Math.round((Date.now() - STARTED_AT) / 1000),
       requests: STATS.requests, errors: STATS.errors,
       sessions: sessions.size, auth: TOKEN ? 'token' : 'none',
-      agents: AGENT_FOUND,
+      agents: agentsFound(),
     }));
     return;
   }

@@ -491,5 +491,12 @@ console.log('— chat search —');
   check('a non-matching search over an image chat returns false', sandbox.chatMatchesSearch(imgChat, 'puudub') === false);
 }
 
+console.log('— dated export filenames —');
+{
+  const t = new Date(2026, 11, 30, 9, 5).getTime();
+  check('backup name carries the date', sandbox.exportName('anymodel-backup', 'json', t) === 'anymodel-backup-2026-12-30.json', sandbox.exportName('anymodel-backup', 'json', t));
+  check('single-digit month and day are zero-padded', sandbox.exportName('anymodel-chats', 'md', new Date(2027, 0, 3).getTime()) === 'anymodel-chats-2027-01-03.md');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

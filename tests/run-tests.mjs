@@ -277,6 +277,25 @@ async function main() {
       check('health counts the error response', h2.errors === 1 && h2.requests === 5, `errors=${h2.errors} requests=${h2.requests}`);
     }
 
+    console.log('— health agents map is computed live —');
+    proc.kill('SIGTERM');
+    await sleep(600);
+    const binDir = path.join(tmp, 'livebin');
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'bridge.config.json'), JSON.stringify({
+      agents: { ghost: { name: 'Ghost', command: 'anymodel-ghost-cmd', args: [] } },
+    }));
+    proc = startBridge(tmp, { PATH: binDir + ':' + process.env.PATH });
+    await waitForHealth(proc);
+    const g1 = await (await fetch(`${BASE}/health`)).json();
+    check('an agent missing from PATH reports false', g1.agents && g1.agents.ghost === false, JSON.stringify(g1.agents));
+    const ghostPath = path.join(binDir, 'anymodel-ghost-cmd');
+    fs.writeFileSync(ghostPath, '#!/bin/sh\nexit 0\n');
+    fs.chmodSync(ghostPath, 0o755);
+    const g2 = await (await fetch(`${BASE}/health`)).json();
+    check('installing the agent is picked up without a bridge restart', g2.agents && g2.agents.ghost === true, JSON.stringify(g2.agents));
+    fs.rmSync(path.join(tmp, 'bridge.config.json'), { force: true });
+
     console.log('— graceful shutdown —');
     const startsNow = mockLog(tmp).filter(e => e.type === 'start');
     const mockPid = startsNow[startsNow.length - 1].pid;

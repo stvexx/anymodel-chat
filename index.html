@@ -851,6 +851,11 @@ document.getElementById("promptChatBtn").addEventListener("click",function(){
 });
 
 /* ---------- Export / import ---------- */
+function exportName(base, ext, now){
+  var d=new Date(now);
+  function p2(n){ return (n<10? "0":"")+n; }
+  return base+"-"+d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"."+ext;
+}
 function downloadFile(name, text, type){
   var blob=new Blob([text],{type:type||"text/plain;charset=utf-8"});
   var url=URL.createObjectURL(blob);
@@ -896,7 +901,7 @@ function allChatsMarkdown(chats){
 }
 document.getElementById("exportAllMdBtn").addEventListener("click",function(){
   if(!state.chats.length){ showFetchStatus("No chats to export yet.","error"); return; }
-  downloadFile("anymodel-chats.md", allChatsMarkdown(state.chats), "text/markdown;charset=utf-8");
+  downloadFile(exportName("anymodel-chats","md",Date.now()), allChatsMarkdown(state.chats), "text/markdown;charset=utf-8");
 });
 function buildBackup(st){
   // Everything needed to recreate the setup on another device — except
@@ -907,7 +912,7 @@ function buildBackup(st){
     lastProvider:st.lastProvider, fetchedModels:st.fetchedModels, snippets:st.snippets, drafts:st.drafts, budgetUsd:st.budgetUsd, gen:st.gen, compare:st.compare, chats:st.chats};
 }
 document.getElementById("exportAllBtn").addEventListener("click",function(){
-  downloadFile("anymodel-backup.json", JSON.stringify(buildBackup(state),null,2), "application/json");
+  downloadFile(exportName("anymodel-backup","json",Date.now()), JSON.stringify(buildBackup(state),null,2), "application/json");
 });
 function mergeById(existing, imported){
   var seen={}; (existing||[]).forEach(function(x){ if(x && x.id) seen[x.id]=true; });
