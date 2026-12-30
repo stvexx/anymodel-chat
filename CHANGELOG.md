@@ -6,6 +6,9 @@
   settings (temperature / max tokens) and the compare-mode settings,
   which were silently dropped before; a Replace-import restores them.
   API keys are still never included (covered by a test).
+- Markdown horizontal rules (`---`, `***`, `___`, also spaced forms)
+  now render as a real divider instead of a literal paragraph of
+  dashes; covered by tests.
 
 ## v3.9.3 — 30 December 2026
 

@@ -135,6 +135,7 @@ a{color:var(--primary)}
 .msg-body li.task{list-style:none;margin-left:-20px}
 .msg-body li.task input{margin-right:6px;accent-color:var(--accent)}
 .msg-body blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--border);color:var(--muted)}
+.msg-body hr{border:none;border-top:1px solid var(--border);margin:12px 0}
 .typing{color:var(--muted);font-size:13px}
 .edit-box{width:100%;max-width:92%}
 .edit-box textarea{width:100%;min-height:84px;border:1.5px solid var(--primary);border-radius:14px;padding:10px 12px;resize:vertical;background:var(--surface);font-size:15px;line-height:1.45}
@@ -508,6 +509,7 @@ function renderMarkdown(src){
     }
     var h = t.match(/^(#{1,4})\s+(.*)$/);
     if(h){ closeLists(); var lvl=h[1].length; html+="<h"+lvl+">"+inline(h[2])+"</h"+lvl+">"; continue; }
+    if(/^([-*_])(\s*\1){2,}$/.test(t)){ closeLists(); html+="<hr>"; continue; }
     if(/^&gt;\s?/.test(t)){ closeLists(true); if(!inQuote){ html+="<blockquote>"; inQuote=true; } else { html+="<br>"; } html+=inline(t.replace(/^&gt;\s?/,"")); continue; }
     var ul = t.match(/^[-*]\s+(.*)$/);
     if(ul){ closeQuote(); if(inOl){html+="</ol>";inOl=false;} if(!inUl){html+="<ul>";inUl=true;}

@@ -311,6 +311,17 @@ console.log('— grouped blockquotes —');
   check('a blank line separates two quotes', (two.match(/<blockquote>/g) || []).length === 2, two);
 }
 
+console.log('— horizontal rules —');
+{
+  check('--- renders as <hr> between paragraphs', sandbox.renderMarkdown('above\n\n---\n\nbelow') === '<p>above</p><hr><p>below</p>', sandbox.renderMarkdown('above\n\n---\n\nbelow'));
+  check('*** and ___ also render as <hr>', sandbox.renderMarkdown('***') === '<hr>' && sandbox.renderMarkdown('___') === '<hr>');
+  check('spaced rule (- - -) renders as <hr>', sandbox.renderMarkdown('- - -') === '<hr>', sandbox.renderMarkdown('- - -'));
+  check('a longer rule renders as <hr>', sandbox.renderMarkdown('----------') === '<hr>');
+  check('two dashes stay a paragraph (not a rule)', sandbox.renderMarkdown('--') === '<p>--</p>', sandbox.renderMarkdown('--'));
+  check('a rule closes an open list first', sandbox.renderMarkdown('- item\n\n---') === '<ul><li>item</li></ul><hr>', sandbox.renderMarkdown('- item\n\n---'));
+  check('a list item is not mistaken for a rule', sandbox.renderMarkdown('- buy milk').includes('<li>buy milk</li>'), sandbox.renderMarkdown('- buy milk'));
+}
+
 console.log('— number formatting —');
 {
   check('fmtTokens small', sandbox.fmtTokens(999) === '999');
