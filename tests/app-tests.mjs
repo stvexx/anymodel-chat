@@ -280,7 +280,8 @@ console.log('— markdown tables —');
   check('bare table stops at a blank line and following text renders',
     bareThenText.includes('<td>1</td>') && bareThenText.includes('<p>plain after</p>'), bareThenText);
   const notBare = sandbox.renderMarkdown('a | b\n---');
-  check('a pipe line followed by a plain --- rule is not a table', !notBare.includes('<table>') && notBare.includes('<hr>'), notBare);
+  check('a pipe line followed by a plain --- rule is not a table', !notBare.includes('<table>'), notBare);
+  check('that pipe line + --- is a setext h2 instead (CommonMark)', notBare === '<h2>a | b</h2>', notBare);
   const aligned = sandbox.renderMarkdown('| Name | Price | Note |\n|:---|---:|:---:|\n| Helium | $1.50 | mid |');
   check('separator colons set column alignment on head and body cells',
     aligned.includes("<th style='text-align:left'>Name</th>") && aligned.includes("<th style='text-align:right'>Price</th>") &&
@@ -382,6 +383,16 @@ console.log('— heading closing hashes —');
   check('a trailing hash glued to text stays (C#)', sandbox.renderMarkdown('# C#') === '<h1>C#</h1>', sandbox.renderMarkdown('# C#'));
   check('a hash-number ending stays (Issue #5)', sandbox.renderMarkdown('## Issue #5') === '<h2>Issue #5</h2>', sandbox.renderMarkdown('## Issue #5'));
   check('inline formatting still works with closing hashes', sandbox.renderMarkdown('## a **bold** bit ##') === '<h2>a <strong>bold</strong> bit</h2>', sandbox.renderMarkdown('## a **bold** bit ##'));
+}
+
+console.log('— setext headings —');
+{
+  check('=== underline makes an h1', sandbox.renderMarkdown('Big title\n===') === '<h1>Big title</h1>', sandbox.renderMarkdown('Big title\n==='));
+  check('--- underline makes an h2, not a paragraph + <hr>', sandbox.renderMarkdown('Section\n---') === '<h2>Section</h2>', sandbox.renderMarkdown('Section\n---'));
+  check('a single = or - underline still counts', sandbox.renderMarkdown('One\n=') === '<h1>One</h1>' && sandbox.renderMarkdown('Two\n-') === '<h2>Two</h2>');
+  check('inline formatting works in a setext heading', sandbox.renderMarkdown('A **bold** title\n===') === '<h1>A <strong>bold</strong> title</h1>', sandbox.renderMarkdown('A **bold** title\n==='));
+  check('a --- after a blank line stays an <hr>', sandbox.renderMarkdown('above\n\n---\n\nbelow') === '<p>above</p><hr><p>below</p>', sandbox.renderMarkdown('above\n\n---\n\nbelow'));
+  check('a list item followed by --- is not a heading', sandbox.renderMarkdown('- item\n---') === '<ul><li>item</li></ul><hr>', sandbox.renderMarkdown('- item\n---'));
 }
 
 console.log('— number formatting —');

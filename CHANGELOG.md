@@ -1,5 +1,14 @@
 # AnyModel Chat — changelog
 
+## v3.9.10 — 30 December 2026
+
+- Setext headings now render: a title underlined with `===`
+  becomes an `<h1>` and one underlined with `---` an `<h2>`,
+  instead of a paragraph followed by a literal `===` or an
+  `<hr>`. A `---` after a blank line still renders as `<hr>`,
+  and list items are never turned into headings. Covered by
+  tests.
+
 ## v3.9.9 — 30 December 2026
 
 - ATX heading closing hashes are stripped: `## Title ##` rendered
