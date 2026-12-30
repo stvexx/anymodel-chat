@@ -1,5 +1,12 @@
 # AnyModel Chat — changelog
 
+## v3.9.4 — 30 December 2026 (local only, not yet published)
+
+- Backups are complete now: they include the per-provider generation
+  settings (temperature / max tokens) and the compare-mode settings,
+  which were silently dropped before; a Replace-import restores them.
+  API keys are still never included (covered by a test).
+
 ## v3.9.3 — 30 December 2026
 
 - Fixed chat cost accounting: the chat bar now prices each reply at

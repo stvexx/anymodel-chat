@@ -50,9 +50,21 @@ const TOKEN = (process.env.BRIDGE_TOKEN || '').trim();
 // request (timestamp, model, chat, stream, duration, status). Message
 // contents are never logged.
 const LOG_FILE = (process.env.BRIDGE_LOG || '').trim();
+const LOG_MAX_BYTES = Number(process.env.BRIDGE_LOG_MAX_BYTES || 5_000_000);
+let logBytes = -1; // -1 = not measured yet
 function logEvent(obj) {
   if (!LOG_FILE) return;
-  try { fs.appendFileSync(LOG_FILE, JSON.stringify({ ts: new Date().toISOString(), ...obj }) + '\n'); } catch {}
+  try {
+    const line = JSON.stringify({ ts: new Date().toISOString(), ...obj }) + '\n';
+    if (logBytes < 0) { try { logBytes = fs.statSync(LOG_FILE).size; } catch { logBytes = 0; } }
+    if (logBytes + line.length > LOG_MAX_BYTES) {
+      // Single-generation rotation: the old log becomes <file>.old.
+      try { fs.renameSync(LOG_FILE, LOG_FILE + '.old'); } catch {}
+      logBytes = 0;
+    }
+    fs.appendFileSync(LOG_FILE, line);
+    logBytes += line.length;
+  } catch {}
 }
 const TIMEOUT_MS = Number(process.env.BRIDGE_TIMEOUT_MS || 120_000);
 const IDLE_MS = Number(process.env.BRIDGE_SESSION_IDLE_MS || 30 * 60 * 1000);

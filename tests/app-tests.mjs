@@ -339,5 +339,52 @@ console.log('— per-message chat cost (chatCost) —');
   check('messages without a model fall back to the chat model', Math.abs(sandbox.chatCost(legacy) - 1.50) < 1e-9);
 }
 
+console.log('— backup completeness —');
+{
+  const st = { systemPrompt: 'sp', theme: 'dark', models: {}, bases: {}, lastProvider: 'openrouter',
+    fetchedModels: {}, snippets: [{ id: 's1' }], drafts: { c1: 'half-typed' }, budgetUsd: '25',
+    gen: { openrouter: { temperature: 0.3, maxTokens: 2048 } },
+    compare: { enabled: true, provider: 'gemini', model: 'gemini-helium' },
+    keys: { openrouter: 'SECRET-KEY' }, chats: [{ id: 'c1', messages: [] }] };
+  const b = sandbox.buildBackup(st);
+  check('backup carries generation settings', b.gen && b.gen.openrouter.temperature === 0.3);
+  check('backup carries compare settings', b.compare && b.compare.provider === 'gemini');
+  check('backup carries budget, drafts and snippets', b.budgetUsd === '25' && b.drafts.c1 === 'half-typed' && b.snippets.length === 1);
+  check('backup never contains API keys', !JSON.stringify(b).includes('SECRET-KEY') && !('keys' in b));
+}
+
+console.log('— chat list ordering —');
+{
+  const old = { id: 'old', messages: [{ role: 'user', content: 'x', ts: 100 }] };
+  const fresh = { id: 'new', messages: [{ role: 'user', content: 'x', ts: 900 }] };
+  const pinnedOld = { id: 'pin', pinned: true, messages: [{ role: 'user', content: 'x', ts: 50 }] };
+  const noTs = { id: 'nots', messages: [{ role: 'user', content: 'x' }] };
+  const sorted = [old, fresh, pinnedOld, noTs].sort(sandbox.compareChats).map(c => c.id);
+  check('pinned first, then most recent activity, ts-less last',
+    JSON.stringify(sorted) === JSON.stringify(['pin', 'new', 'old', 'nots']), sorted.join(','));
+  check('chatLastTs reads the last timestamped message', sandbox.chatLastTs(fresh) === 900);
+  check('chatLastTs of an empty chat is 0', sandbox.chatLastTs({ messages: [] }) === 0);
+}
+
+console.log('— relative time —');
+{
+  const now = 1_700_000_000_000;
+  check('under a minute is "just now"', sandbox.relTime(now - 30_000, now) === 'just now');
+  check('minutes', sandbox.relTime(now - 5 * 60_000, now) === '5m ago');
+  check('hours', sandbox.relTime(now - 3 * 3_600_000, now) === '3h ago');
+  check('days', sandbox.relTime(now - 2 * 86_400_000, now) === '2d ago');
+  check('a future timestamp clamps to "just now"', sandbox.relTime(now + 60_000, now) === 'just now');
+  check('a week or more falls back to a date', /\d/.test(sandbox.relTime(now - 10 * 86_400_000, now)) && !sandbox.relTime(now - 10 * 86_400_000, now).includes('ago'));
+}
+
+console.log('— fetched model list normalization —');
+{
+  const ids = sandbox.normalizeModelIds([
+    { id: 'gpt-b' }, 'gpt-a', { id: 'gpt-b' }, { name: 'gpt-c' }, '', { id: '  ' }, null, { id: 'gpt-a' },
+  ]);
+  check('ids are extracted, deduped and sorted', JSON.stringify(ids) === JSON.stringify(['gpt-a', 'gpt-b', 'gpt-c']), ids.join(','));
+  check('empty input gives an empty list', sandbox.normalizeModelIds([]).length === 0 && sandbox.normalizeModelIds(undefined).length === 0);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

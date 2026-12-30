@@ -252,6 +252,17 @@ async function main() {
     const sessI2 = await (await fetch(`${BASE}/sessions`)).json();
     check('session is swept after the idle timeout', !sessI2.data.some(s => s.chat.startsWith('test-chat-I1')), JSON.stringify(sessI2.data.map(s => s.chat)));
 
+    console.log('— log rotation (BRIDGE_LOG_MAX_BYTES) —');
+    proc.kill('SIGTERM');
+    await sleep(600);
+    const rotLog = path.join(tmp, 'rot-log.jsonl');
+    proc = startBridge(tmp, { BRIDGE_LOG: rotLog, BRIDGE_LOG_MAX_BYTES: '200' });
+    await waitForHealth(proc);
+    for (let i = 0; i < 4; i++) await chat({ chatId: 'test-chat-ROT' + i, messages: [{ role: 'user', content: 'rotation ' + i }] });
+    check('log rotates to a single .old generation when over the cap',
+      fs.existsSync(rotLog + '.old') && fs.statSync(rotLog).size <= 400,
+      `old=${fs.existsSync(rotLog + '.old')} size=${fs.existsSync(rotLog) ? fs.statSync(rotLog).size : -1}`);
+
     console.log('— graceful shutdown —');
     const startsNow = mockLog(tmp).filter(e => e.type === 'start');
     const mockPid = startsNow[startsNow.length - 1].pid;

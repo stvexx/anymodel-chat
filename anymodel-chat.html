@@ -346,6 +346,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.4 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -572,18 +573,36 @@ function chatMatchesSearch(chat, q){
   for(var i=0;i<chat.messages.length;i++){ if((chat.messages[i].content||"").toLowerCase().indexOf(q)!==-1) return true; }
   return false;
 }
+function chatLastTs(c){
+  var ms=c.messages||[];
+  for(var i=ms.length-1;i>=0;i--){ if(ms[i] && ms[i].ts) return ms[i].ts; }
+  return 0;
+}
+function relTime(ts, now){
+  var s=Math.max(0, Math.floor((now-ts)/1000));
+  if(s<60) return "just now";
+  var m=Math.floor(s/60); if(m<60) return m+"m ago";
+  var h=Math.floor(m/60); if(h<24) return h+"h ago";
+  var d=Math.floor(h/24); if(d<7) return d+"d ago";
+  return new Date(ts).toLocaleDateString();
+}
+function compareChats(a, b){
+  var pa=a.pinned?0:1, pb=b.pinned?0:1;
+  if(pa!==pb) return pa-pb;
+  return chatLastTs(b)-chatLastTs(a);
+}
 function renderChatList(){
   els.chatList.innerHTML="";
   var q=(els.chatSearch.value||"").trim().toLowerCase();
   var shown = state.chats.filter(function(c){ return chatMatchesSearch(c,q); });
-  shown.sort(function(a,b){ var pa=a.pinned?0:1, pb=b.pinned?0:1; return pa-pb; });
+  shown.sort(compareChats);
   if(!state.chats.length){ var d=document.createElement("div"); d.style.cssText="padding:10px;color:var(--muted);font-size:13px;line-height:1.5"; d.textContent="No chats yet. Start a new chat to begin."; els.chatList.appendChild(d); return; }
   if(!shown.length){ var d2=document.createElement("div"); d2.style.cssText="padding:10px;color:var(--muted);font-size:13px;line-height:1.5"; d2.textContent="No chats match your search."; els.chatList.appendChild(d2); return; }
   shown.forEach(function(chat){
     var item=document.createElement("div"); item.className="chat-item"+(chat.id===state.currentChatId?" active":"");
     var main=document.createElement("button"); main.type="button"; main.className="chat-item-main";
     var title=document.createElement("div"); title.className="chat-item-title"; title.textContent=(chat.pinned?"📌 ":"")+(chat.title||"New chat");
-    var meta=document.createElement("div"); meta.className="chat-item-meta"; meta.textContent=providerById(chat.provider).name+(chat.model?" · "+chat.model:"");
+    var meta=document.createElement("div"); meta.className="chat-item-meta"; var lt=chatLastTs(chat); meta.textContent=providerById(chat.provider).name+(chat.model?" · "+chat.model:"")+(lt?" · "+relTime(lt, Date.now()):"");
     main.appendChild(title); main.appendChild(meta);
     main.addEventListener("click",function(){ selectChat(chat.id); closeSidebarMobile(); });
     var pin=document.createElement("button"); pin.type="button"; pin.className="icon-btn"+(chat.pinned?" on":""); pin.textContent="📌"; pin.title=chat.pinned?"Unpin chat":"Pin chat"; pin.setAttribute("aria-label",pin.title);
@@ -605,9 +624,10 @@ function renameChat(chat){
 }
 function renderChatBar(){
   var chat=currentChat();
-  if(!chat){ els.chatbar.classList.remove("show"); return; }
+  if(!chat){ els.chatbar.classList.remove("show"); document.title="AnyModel Chat"; return; }
   els.chatbar.classList.add("show");
   els.chatbarTitle.textContent=chat.title||"New chat";
+  document.title=(chat.title||"New chat")+" · AnyModel Chat";
   document.getElementById("resetSessionBtn").hidden = chat.provider!=="acp";
   var t=chat.totals||{tin:0,tout:0,est:false};
   var parts=[];
@@ -852,12 +872,16 @@ document.getElementById("exportAllMdBtn").addEventListener("click",function(){
   if(!state.chats.length){ showFetchStatus("No chats to export yet.","error"); return; }
   downloadFile("anymodel-chats.md", allChatsMarkdown(state.chats), "text/markdown;charset=utf-8");
 });
-document.getElementById("exportAllBtn").addEventListener("click",function(){
-  var backup={app:"AnyModel Chat", version:3, exportedAt:new Date().toISOString(),
+function buildBackup(st){
+  // Everything needed to recreate the setup on another device — except
+  // API keys, which never leave the device in a backup.
+  return {app:"AnyModel Chat", version:3, exportedAt:new Date().toISOString(),
     note:"API keys are NOT included in this backup.",
-    systemPrompt:state.systemPrompt, theme:state.theme, models:state.models, bases:state.bases,
-    lastProvider:state.lastProvider, fetchedModels:state.fetchedModels, snippets:state.snippets, drafts:state.drafts, budgetUsd:state.budgetUsd, chats:state.chats};
-  downloadFile("anymodel-backup.json", JSON.stringify(backup,null,2), "application/json");
+    systemPrompt:st.systemPrompt, theme:st.theme, models:st.models, bases:st.bases,
+    lastProvider:st.lastProvider, fetchedModels:st.fetchedModels, snippets:st.snippets, drafts:st.drafts, budgetUsd:st.budgetUsd, gen:st.gen, compare:st.compare, chats:st.chats};
+}
+document.getElementById("exportAllBtn").addEventListener("click",function(){
+  downloadFile("anymodel-backup.json", JSON.stringify(buildBackup(state),null,2), "application/json");
 });
 function mergeById(existing, imported){
   var seen={}; (existing||[]).forEach(function(x){ if(x && x.id) seen[x.id]=true; });
@@ -889,6 +913,8 @@ document.getElementById("importReplaceBtn").addEventListener("click",function(){
   if(Array.isArray(data.snippets)) state.snippets=data.snippets;
   if(data.drafts && typeof data.drafts==="object") state.drafts=data.drafts;
   if(typeof data.budgetUsd==="string") state.budgetUsd=data.budgetUsd;
+  if(data.gen && typeof data.gen==="object") state.gen=data.gen;
+  if(data.compare && typeof data.compare==="object") state.compare=data.compare;
   state.currentChatId= state.chats.length? state.chats[0].id : null;
   applyTheme(); saveState(); renderAll();
   closeImport();
@@ -961,6 +987,16 @@ function authHeaders(p){
   if(p.style==="anthropic"){ var h={"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"}; return h; }
   var h2={}; if(key) h2["Authorization"]="Bearer "+key; return h2;
 }
+function normalizeModelIds(arr){
+  var seen={}, ids=[];
+  (arr||[]).forEach(function(m){
+    var id = typeof m==="string" ? m : (m && m.id) || (m && m.name) || "";
+    id=String(id).trim();
+    if(id && !seen[id]){ seen[id]=true; ids.push(id); }
+  });
+  ids.sort(function(a,b){ return a<b? -1 : a>b? 1 : 0; });
+  return ids;
+}
 function fetchModels(which){
   var pid = which==="compare" ? state.compare.provider : els.providerSelect.value;
   var p=providerById(pid); var base=getBase(p).replace(/\/+$/,"");
@@ -970,8 +1006,7 @@ function fetchModels(which){
     if(!res.ok) return res.text().then(function(t){ throw new Error("HTTP "+res.status+(t? " — "+extractError(t):"")); });
     return res.json();
   }).then(function(data){
-    var arr=data.data||data.models||[]; var ids=[];
-    arr.forEach(function(m){ if(typeof m==="string") ids.push(m); else if(m && m.id) ids.push(m.id); else if(m && m.name) ids.push(m.name); });
+    var ids=normalizeModelIds(data.data||data.models||[]);
     if(!ids.length) throw new Error("No models returned by the provider.");
     state.fetchedModels[p.id]=ids; saveState(); renderModelList(p.id); renderModelList(p.id, els.modelList2);
     showFetchStatus("Loaded "+ids.length+" models from "+p.name+".","ok");
@@ -1403,6 +1438,17 @@ function streamReply(chat, p, opts){
   /* The placeholder assistant message has empty content and is filtered
      out above, so history ends at the last real user message. */
   var streamUsage=null; var streamError=null;
+  var renderQueued=false;
+  function queueRender(){
+    // Re-rendering the full markdown on every token is O(n^2) and janks
+    // long replies on a phone; coalesce to ~8 renders/second. The final
+    // render in finishStream is always exact.
+    if(renderQueued) return; renderQueued=true;
+    setTimeout(function(){
+      renderQueued=false;
+      if(bodyEl){ bodyEl.innerHTML=renderMarkdown(assistantMsg.content); if(stickToBottom) els.messages.scrollTop=els.messages.scrollHeight; }
+    },120);
+  }
   var request;
   if(p.style==="anthropic"){
     var sysParts=[]; if(state.systemPrompt) sysParts.push(state.systemPrompt); if(chat.systemPrompt) sysParts.push(chat.systemPrompt);
@@ -1452,7 +1498,7 @@ function streamReply(chat, p, opts){
               if(j2.usage){ streamUsage={in:j2.usage.prompt_tokens||0, out:j2.usage.completion_tokens||0}; }
             }catch(e){}
           }
-          if(delta){ gotAny=true; assistantMsg.content+=delta; if(bodyEl) bodyEl.innerHTML=renderMarkdown(assistantMsg.content); if(stickToBottom) els.messages.scrollTop=els.messages.scrollHeight; }
+          if(delta){ gotAny=true; assistantMsg.content+=delta; queueRender(); }
         });
         return pump();
       });
