@@ -263,6 +263,20 @@ async function main() {
       fs.existsSync(rotLog + '.old') && fs.statSync(rotLog).size <= 400,
       `old=${fs.existsSync(rotLog + '.old')} size=${fs.existsSync(rotLog) ? fs.statSync(rotLog).size : -1}`);
 
+    console.log('— health counters —');
+    {
+      const h1 = await (await fetch(`${BASE}/health`)).json();
+      check('health counts the chat requests served', h1.requests === 4, `requests=${h1.requests}`);
+      check('no errors counted yet', h1.errors === 0, `errors=${h1.errors}`);
+      const bad = await fetch(`${BASE}/v1/chat/completions`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'no-such-model', messages: [{ role: 'user', content: 'x' }] }),
+      });
+      check('an unknown model is a 404', bad.status === 404, `status=${bad.status}`);
+      const h2 = await (await fetch(`${BASE}/health`)).json();
+      check('health counts the error response', h2.errors === 1 && h2.requests === 5, `errors=${h2.errors} requests=${h2.requests}`);
+    }
+
     console.log('— graceful shutdown —');
     const startsNow = mockLog(tmp).filter(e => e.type === 'start');
     const mockPid = startsNow[startsNow.length - 1].pid;

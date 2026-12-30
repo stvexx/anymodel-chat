@@ -70,6 +70,7 @@ const TIMEOUT_MS = Number(process.env.BRIDGE_TIMEOUT_MS || 120_000);
 const IDLE_MS = Number(process.env.BRIDGE_SESSION_IDLE_MS || 30 * 60 * 1000);
 const MAX_SESSIONS = Number(process.env.BRIDGE_MAX_SESSIONS || 8);
 const STARTED_AT = Date.now();
+const STATS = { requests: 0, errors: 0 }; // chat requests served / error responses sent, exposed on /health
 
 // ---------------------------------------------------------------------------
 // Agent registry. Override or extend via bridge.config.json next to this
@@ -175,6 +176,7 @@ for (const [id, a] of Object.entries(AGENTS)) AGENT_FOUND[id] = commandOnPath(a.
 // Helpers
 // ---------------------------------------------------------------------------
 function openAiError(res, status, message) {
+  STATS.errors++;
   if (res.headersSent) { try { res.end(); } catch {} return; }
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ error: { message, type: 'bridge_error', code: status } }));
@@ -595,6 +597,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: 'ok', version: '3.0.0',
       uptime_s: Math.round((Date.now() - STARTED_AT) / 1000),
+      requests: STATS.requests, errors: STATS.errors,
       sessions: sessions.size, auth: TOKEN ? 'token' : 'none',
       agents: AGENT_FOUND,
     }));
@@ -666,6 +669,7 @@ const server = http.createServer(async (req, res) => {
       let payload;
       try { payload = JSON.parse(body); }
       catch { return openAiError(res, 400, 'Request body is not valid JSON.'); }
+      STATS.requests++;
 
       const model = payload.model;
       const agent = MODELS[model];
