@@ -374,6 +374,16 @@ console.log('— heading levels —');
   check('inline formatting works in an h5', sandbox.renderMarkdown('##### a **bold** bit') === '<h5>a <strong>bold</strong> bit</h5>', sandbox.renderMarkdown('##### a **bold** bit'));
 }
 
+console.log('— heading closing hashes —');
+{
+  check('closing hashes are stripped (## Title ##)', sandbox.renderMarkdown('## Title ##') === '<h2>Title</h2>', sandbox.renderMarkdown('## Title ##'));
+  check('a single closing hash is stripped (# Title #)', sandbox.renderMarkdown('# Title #') === '<h1>Title</h1>', sandbox.renderMarkdown('# Title #'));
+  check('closing hashes are stripped at h6 too', sandbox.renderMarkdown('###### Deep ######') === '<h6>Deep</h6>', sandbox.renderMarkdown('###### Deep ######'));
+  check('a trailing hash glued to text stays (C#)', sandbox.renderMarkdown('# C#') === '<h1>C#</h1>', sandbox.renderMarkdown('# C#'));
+  check('a hash-number ending stays (Issue #5)', sandbox.renderMarkdown('## Issue #5') === '<h2>Issue #5</h2>', sandbox.renderMarkdown('## Issue #5'));
+  check('inline formatting still works with closing hashes', sandbox.renderMarkdown('## a **bold** bit ##') === '<h2>a <strong>bold</strong> bit</h2>', sandbox.renderMarkdown('## a **bold** bit ##'));
+}
+
 console.log('— number formatting —');
 {
   check('fmtTokens small', sandbox.fmtTokens(999) === '999');

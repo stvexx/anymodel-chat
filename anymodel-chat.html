@@ -348,7 +348,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
-    <div class="note" style="text-align:center">AnyModel Chat v3.9.8 · keys and chats never leave this device</div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.9 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -516,7 +516,7 @@ function renderMarkdown(src){
       html+="</tbody></table>"; continue;
     }
     var h = t.match(/^(#{1,6})\s+(.*)$/);
-    if(h){ closeLists(); var lvl=h[1].length; html+="<h"+lvl+">"+inline(h[2])+"</h"+lvl+">"; continue; }
+    if(h){ closeLists(); var lvl=h[1].length; html+="<h"+lvl+">"+inline(h[2].replace(/\s+#+\s*$/,""))+"</h"+lvl+">"; continue; }
     if(/^([-*_])(\s*\1){2,}$/.test(t)){ closeLists(); html+="<hr>"; continue; }
     if(/^&gt;\s?/.test(t)){ closeLists(true); if(!inQuote){ html+="<blockquote>"; inQuote=true; } else { html+="<br>"; } html+=inline(t.replace(/^&gt;\s?/,"")); continue; }
     var ul = t.match(/^[-*]\s+(.*)$/);

@@ -1,5 +1,12 @@
 # AnyModel Chat — changelog
 
+## v3.9.9 — 30 December 2026
+
+- ATX heading closing hashes are stripped: `## Title ##` rendered
+  the trailing `##` as literal text before and now emits just the
+  title. A hash glued to text (`C#`) or a `#5`-style ending is
+  left untouched. Covered by tests.
+
 ## v3.9.8 — 30 December 2026
 
 - Markdown headings now cover all six levels: `#####` and
