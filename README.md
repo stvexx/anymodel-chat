@@ -24,14 +24,15 @@ Your own AI chat app that runs entirely in the browser. Bring your own API keys 
 ## How it works
 
 - Pick a provider in the top bar, type a model name or press "Fetch models" to load the provider's live model list.
-- Replies stream in live, with markdown rendering including tables and code blocks (language label + Copy button each).
+- Replies stream in live, with markdown rendering including tables (with or without outer pipes), images, horizontal rules, task lists, strikethrough and code blocks (language label + Copy button each).
 - Every message can be copied, edited and resent, regenerated, or deleted. Replies can also be read aloud (Listen), and you can dictate with the 🎙 button where the browser supports it.
-- While a reply streams, you can already type and Send the next message — it queues and goes automatically when the reply finishes. Half-typed text is kept as a per-chat draft when you switch chats.
+- While a reply streams, you can already type and Send the next message — it queues and goes automatically when the reply finishes. Half-typed text is kept as a per-chat draft when you switch chats. ArrowUp in an empty composer recalls your last message in the chat.
 - **Compare mode** lets a second model answer the same prompt side by side. **Find** (in the chat bar) jumps between matching messages.
 - Attach images with the 📎 button or by pasting; they are downscaled on the device and sent to vision-capable models.
 - Save reusable prompts as **snippets** and insert them into any chat.
-- Chats save automatically on the device and remember which provider and model they used. Search, pin, rename and duplicate them in the sidebar; copy or share a whole chat from the chat bar.
-- The bar above a chat shows its token usage and estimated cost (real usage when the provider reports it, a marked ~estimate otherwise; subscription chats show no per-token cost). Per-provider Temperature / Max tokens and a monthly budget warning live in Settings.
+- Chats save automatically on the device and remember which provider and model they used. The sidebar lists pinned chats first, then by most recent activity (with a "3h ago" style timestamp); search matches titles, message text, provider and model names. Pin, rename and duplicate chats in the sidebar; copy or share a whole chat from the chat bar.
+- The browser tab shows the open chat's title — and a "✓ Reply ready" marker when a reply finishes in a background tab. Escape closes any open dialog.
+- The bar above a chat shows its token usage and estimated cost (real usage when the provider reports it, a marked ~estimate otherwise — the estimate also accounts for non-English text; subscription chats show no per-token cost). Per-provider Temperature / Max tokens and a monthly budget warning live in Settings.
 - Export all chats and settings as a JSON backup (keys are never included) or a single chat as Markdown; importing a backup offers Merge (keep your chats) or Replace.
 - A system prompt for new chats and an Auto / Light / Dark theme can be set in "Providers and keys".
 - Provider errors (wrong key, no credit, network problems) are shown in the chat with the provider's own error text.
@@ -42,4 +43,4 @@ Everything lives under one local storage key (`anymodel.v1`) in your browser: AP
 
 ## Status
 
-Version 3.8 (see `CHANGELOG.md`). Automated test suites live in `tests/` — run `node tests/app-tests.mjs` (app logic) and `node tests/run-tests.mjs` (bridge, end to end against a mock ACP agent).
+Version 3.9.6 (see `CHANGELOG.md`). Automated test suites live in `tests/` — run `node tests/app-tests.mjs` (app logic) and `node tests/run-tests.mjs` (bridge, end to end against a mock ACP agent). The bridge's `GET /health` reports uptime, live sessions and request/error counters, and its optional request log (`BRIDGE_LOG`) rotates at a size cap (`BRIDGE_LOG_MAX_BYTES`, default 5 MB).
