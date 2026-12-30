@@ -447,5 +447,15 @@ console.log('— token estimation —');
   check('empty text estimates to zero', sandbox.estimateTokens('') === 0);
 }
 
+console.log('— links whose URLs contain parentheses —');
+{
+  const wiki = sandbox.renderMarkdown('[Eesti](https://et.wikipedia.org/wiki/Eesti_(maakond))');
+  check('a Wikipedia-style URL keeps its parenthesised part', wiki.includes('href="https://et.wikipedia.org/wiki/Eesti_(maakond)"'), wiki);
+  const plain = sandbox.renderMarkdown('[site](https://example.com/page)');
+  check('a plain link still renders as before', plain.includes('href="https://example.com/page"'), plain);
+  const img = sandbox.renderMarkdown('![diagram](https://example.com/a_(1).png)');
+  check('image URLs with parentheses work too', img.includes('src="https://example.com/a_(1).png"'), img);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
