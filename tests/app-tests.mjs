@@ -457,5 +457,39 @@ console.log('— links whose URLs contain parentheses —');
   check('image URLs with parentheses work too', img.includes('src="https://example.com/a_(1).png"'), img);
 }
 
+console.log('— last user message recall —');
+{
+  const chat = { messages: [
+    { role: 'user', content: 'first question' },
+    { role: 'assistant', content: 'an answer' },
+    { role: 'user', content: [{ type: 'text', text: 'with image' }] },
+    { role: 'user', content: 'second question' },
+    { role: 'assistant', content: 'another answer' },
+  ]};
+  check('returns the newest string user message', sandbox.lastUserText(chat) === 'second question');
+  check('skips non-string (image) user messages', sandbox.lastUserText({ messages: chat.messages.slice(0, 3) }) === 'first question');
+  check('no user message gives an empty string', sandbox.lastUserText({ messages: [] }) === '' && sandbox.lastUserText(null) === '');
+}
+
+console.log('— chat search —');
+{
+  const chat = { title: 'Köök', provider: 'gemini', model: 'gemini-4-helium', messages: [
+    { role: 'user', content: 'tere' },
+    { role: 'assistant', content: 'vastus', model: 'gemini-4-helium' },
+  ]};
+  check('matches the title', sandbox.chatMatchesSearch(chat, 'köök') === true);
+  check('matches message text', sandbox.chatMatchesSearch(chat, 'vastus') === true);
+  check('matches the provider name', sandbox.chatMatchesSearch(chat, 'google') === true);
+  check('matches the model name', sandbox.chatMatchesSearch(chat, 'helium') === true);
+  check('no match returns false', sandbox.chatMatchesSearch(chat, 'xyz') === false);
+  const imgChat = { title: 'Pilt', provider: 'openai', model: 'gpt-4o', messages: [
+    { role: 'user', content: [{ type: 'text', text: 'mis pildil on' }, { type: 'image_url', image_url: { url: 'data:...' } }] },
+  ]};
+  let threw = false, found = null;
+  try { found = sandbox.chatMatchesSearch(imgChat, 'pildil'); } catch (e) { threw = true; }
+  check('an image message does not crash search (array content)', !threw && found === true);
+  check('a non-matching search over an image chat returns false', sandbox.chatMatchesSearch(imgChat, 'puudub') === false);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

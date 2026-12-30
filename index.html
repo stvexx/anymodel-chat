@@ -580,13 +580,29 @@ function syncTopBar(){
 function chatMatchesSearch(chat, q){
   if(!q) return true;
   if((chat.title||"").toLowerCase().indexOf(q)!==-1) return true;
-  for(var i=0;i<chat.messages.length;i++){ if((chat.messages[i].content||"").toLowerCase().indexOf(q)!==-1) return true; }
+  var p=providerById(chat.provider);
+  if(p && p.name.toLowerCase().indexOf(q)!==-1) return true;
+  if((chat.model||"").toLowerCase().indexOf(q)!==-1) return true;
+  for(var i=0;i<chat.messages.length;i++){
+    var m=chat.messages[i];
+    /* Image messages store content as an array of parts — calling
+       toLowerCase on it threw and broke the whole chat list. */
+    var t = typeof m.content==="string" ? m.content
+      : (Array.isArray(m.content) ? m.content.map(function(part){ return (part && part.text) || ""; }).join(" ") : "");
+    if(t.toLowerCase().indexOf(q)!==-1) return true;
+    if(m.model && m.model.toLowerCase().indexOf(q)!==-1) return true;
+  }
   return false;
 }
 function chatLastTs(c){
   var ms=c.messages||[];
   for(var i=ms.length-1;i>=0;i--){ if(ms[i] && ms[i].ts) return ms[i].ts; }
   return 0;
+}
+function lastUserText(chat){
+  var ms=(chat&&chat.messages)||[];
+  for(var i=ms.length-1;i>=0;i--){ if(ms[i] && ms[i].role==="user" && typeof ms[i].content==="string" && ms[i].content) return ms[i].content; }
+  return "";
 }
 function relTime(ts, now){
   var s=Math.max(0, Math.floor((now-ts)/1000));
@@ -760,7 +776,7 @@ function createChat(){
   state.chats.unshift(chat); state.currentChatId=chat.id; saveState(); renderAll(); els.composerInput.focus(); return chat;
 }
 function ensureChat(){ var c=currentChat(); if(!c) c=createChat(); return c; }
-function selectChat(id){ state.currentChatId=id; state.lastProvider=currentChat().provider; saveState(); stickToBottom=true; if(typeof closeFind==="function") closeFind(); renderAll(); }
+function selectChat(id){ state.currentChatId=id; state.lastProvider=currentChat().provider; saveState(); stickToBottom=true; if(typeof closeFind==="function") closeFind(); renderAll(); if(window.matchMedia && matchMedia("(min-width: 900px)").matches) els.composerInput.focus(); }
 function deleteChat(id){
   state.chats=state.chats.filter(function(c){return c.id!==id;});
   if(state.currentChatId===id) state.currentChatId= state.chats.length? state.chats[0].id : null;
@@ -1303,6 +1319,13 @@ function needsKey(p){ if(p.id==="ollama"||p.id==="custom"||p.id==="acp") return 
 
 document.getElementById("composerForm").addEventListener("submit",function(e){ e.preventDefault(); sendCurrent(); });
 els.composerInput.addEventListener("keydown",function(e){ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendCurrent(); } });
+els.composerInput.addEventListener("keydown",function(e){
+  /* ArrowUp in an empty composer recalls your last message in this chat. */
+  if(e.key==="ArrowUp" && !els.composerInput.value){
+    var t=lastUserText(currentChat());
+    if(t){ e.preventDefault(); els.composerInput.value=t; els.composerInput.dispatchEvent(new Event("input")); try{ els.composerInput.setSelectionRange(t.length,t.length); }catch(err){} }
+  }
+});
 els.composerInput.addEventListener("input",function(){ var t=els.composerInput; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,180)+"px"; });
 document.addEventListener("visibilitychange",function(){ if(!document.hidden && titleAlert){ titleAlert=false; renderChatBar(); } });
 var lastDraftSave=0;
