@@ -260,6 +260,17 @@ console.log('— code block language label —');
   check('no label without a language', !noLang.includes('code-lang'), noLang);
   const evil = sandbox.renderMarkdown('```<script>\nx\n```');
   check('a non-word fence info string is dropped, not injected', !evil.includes('<script>') && !evil.includes('code-lang'), evil);
+  const tilde = sandbox.renderMarkdown('~~~js\nvar b = "<x>";\n~~~');
+  check('tilde fence renders as a code block with its language label',
+    tilde.includes('<pre>') && tilde.includes("class='code-lang'>js</span>") && tilde.includes('&lt;x&gt;'), tilde);
+  check('tilde fence content is not rendered as markdown',
+    !tilde.includes('<p>') && !tilde.includes('~~~'), tilde);
+  const tildePlain = sandbox.renderMarkdown('~~~\nplain\n~~~');
+  check('tilde fence without a language has no label', tildePlain.includes('<pre>') && !tildePlain.includes('code-lang'), tildePlain);
+  const mismatched = sandbox.renderMarkdown('~~~\ncode\n```');
+  check('a tilde fence is not closed by backticks', !mismatched.includes('<pre>'), mismatched);
+  const mixed = sandbox.renderMarkdown('```\n~~~\n```');
+  check('tildes inside a backtick fence stay literal code', mixed.includes('<code>~~~</code>'), mixed);
 }
 
 console.log('— markdown tables —');

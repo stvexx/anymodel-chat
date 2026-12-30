@@ -1,5 +1,15 @@
 # AnyModel Chat — changelog
 
+## v3.9.11 — 30 December 2026
+
+- Tilde code fences now render as code blocks: a block fenced
+  with `~~~` (a CommonMark form some models emit) rendered as
+  literal paragraphs before and now gets the same escaped
+  `<pre>` block, Copy button and language label as a backtick
+  fence. The closing fence must match the opening one, so a
+  `~~~` block is not closed by backticks and tildes inside a
+  backtick fence stay literal code. Covered by tests.
+
 ## v3.9.10 — 30 December 2026
 
 - Setext headings now render: a title underlined with `===`

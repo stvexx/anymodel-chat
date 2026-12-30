@@ -348,7 +348,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
-    <div class="note" style="text-align:center">AnyModel Chat v3.9.10 · keys and chats never leave this device</div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.11 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -454,7 +454,7 @@ var els = {
 function escapeHtml(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function renderMarkdown(src){
   var blocks=[]; var text=src||"";
-  text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, function(m,lang,code){ blocks.push({code:code.replace(/\n$/,""), lang:/^[\w+-]{1,20}$/.test(lang||"")? lang : ""}); return "\u0000"+(blocks.length-1)+"\u0000"; });
+  text = text.replace(/(```+|~~~+)(\w*)\n?([\s\S]*?)\1/g, function(m,fence,lang,code){ blocks.push({code:code.replace(/\n$/,""), lang:/^[\w+-]{1,20}$/.test(lang||"")? lang : ""}); return "\u0000"+(blocks.length-1)+"\u0000"; });
   var esc = escapeHtml(text);
   var lines = esc.split("\n"); var html=""; var inUl=false, inOl=false, inQuote=false;
   function closeQuote(){ if(inQuote){ html+="</blockquote>"; inQuote=false; } }
