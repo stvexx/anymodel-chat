@@ -314,6 +314,17 @@ console.log('— markdown extras: strikethrough + task lists —');
   check('plain list items are untouched', tasks.includes('<li>plain item</li>'), tasks);
 }
 
+console.log('— plus-bulleted lists —');
+{
+  const plus = sandbox.renderMarkdown('+ one\n+ two');
+  check('plus items group into one <ul>', (plus.match(/<ul>/g) || []).length === 1 && plus.includes('<li>one</li>') && plus.includes('<li>two</li>'), plus);
+  check('plus items are not literal paragraphs', !plus.includes('<p>'), plus);
+  const plusTask = sandbox.renderMarkdown('+ [x] done thing');
+  check('task syntax works in a plus list', plusTask.includes("<li class='task'><input type='checkbox' disabled checked> done thing</li>"), plusTask);
+  check('a plus sign mid-sentence stays a paragraph', sandbox.renderMarkdown('a + b') === '<p>a + b</p>', sandbox.renderMarkdown('a + b'));
+  check('a plus line without a following space stays a paragraph', sandbox.renderMarkdown('+5 degrees') === '<p>+5 degrees</p>', sandbox.renderMarkdown('+5 degrees'));
+}
+
 console.log('— bare URL linkification —');
 {
   const bare = sandbox.renderMarkdown('more at https://example.com/page?a=1.');
@@ -531,6 +542,20 @@ console.log('— chat search —');
   try { found = sandbox.chatMatchesSearch(imgChat, 'pildil'); } catch (e) { threw = true; }
   check('an image message does not crash search (array content)', !threw && found === true);
   check('a non-matching search over an image chat returns false', sandbox.chatMatchesSearch(imgChat, 'puudub') === false);
+}
+
+console.log('— inline code spans stay literal —');
+{
+  const inCode = sandbox.renderMarkdown('run `a **b** c` now');
+  check('bold markers inside a code span stay literal', inCode === '<p>run <code>a **b** c</code> now</p>', inCode);
+  const codeDel = sandbox.renderMarkdown('run `a ~~b~~ c` now');
+  check('strikethrough inside a code span stays literal', codeDel.includes('<code>a ~~b~~ c</code>') && !codeDel.includes('<del>'), codeDel);
+  const codeLink = sandbox.renderMarkdown('run `[x](https://example.com)` now');
+  check('a markdown link inside a code span stays literal', codeLink.includes('<code>[x](https://example.com)</code>') && !codeLink.includes('<a '), codeLink);
+  const mixed = sandbox.renderMarkdown('**bold** and `**not bold**` and *italic*');
+  check('formatting outside the code span still works on the same line', mixed.includes('<strong>bold</strong>') && mixed.includes('<code>**not bold**</code>') && mixed.includes('<em>italic</em>'), mixed);
+  const two = sandbox.renderMarkdown('`one` then `two **x**`');
+  check('multiple code spans in one line each restore their own content', two.includes('<code>one</code>') && two.includes('<code>two **x**</code>'), two);
 }
 
 console.log('— dated export filenames —');

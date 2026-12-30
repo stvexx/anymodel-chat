@@ -1,5 +1,24 @@
 # AnyModel Chat — changelog
 
+## v3.9.13 — 30 December 2026
+
+- Inline code spans now stay literal: formatting markers
+  inside backticks (`**bold**`, `~~strike~~`, or a markdown
+  link) were formatted/linked before, corrupting code samples
+  in replies; the inline formatter now extracts code spans
+  first and restores them after every other rule has run.
+  Formatting outside the span on the same line is unchanged.
+  Covered by tests.
+
+## v3.9.12 — 30 December 2026
+
+- Plus-bulleted lists now render: a list written with `+`
+  markers (a CommonMark form some models emit) rendered as
+  literal paragraphs before and now groups into a `<ul>` like
+  `-`/`*` lists, including task-list items. A `+` without a
+  following space (e.g. `+5 degrees`) still stays a paragraph.
+  Covered by tests.
+
 ## v3.9.11 — 30 December 2026
 
 - Tilde code fences now render as code blocks: a block fenced
