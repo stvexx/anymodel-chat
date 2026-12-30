@@ -9,6 +9,9 @@
 - Markdown horizontal rules (`---`, `***`, `___`, also spaced forms)
   now render as a real divider instead of a literal paragraph of
   dashes; covered by tests.
+- Markdown tables without outer pipes (`Name | Price` over
+  `--- | ---`, a form models often emit) now render as tables too;
+  a pipe line followed by a plain `---` divider is still not a table.
 
 ## v3.9.3 — 30 December 2026
 

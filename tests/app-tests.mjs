@@ -265,6 +265,14 @@ console.log('— markdown tables —');
   check('a lone pipe line stays a paragraph', !notTable.includes('<table>') && notTable.includes('<p>'), notTable);
   const noSep = sandbox.renderMarkdown('| a | b |\n| c | d |');
   check('rows without a separator row are not a table', !noSep.includes('<table>'), noSep);
+  const bare = sandbox.renderMarkdown('Name | Price\n--- | ---\nHelium | $1.50\nNeon | $3.00');
+  check('table without outer pipes renders',
+    bare.includes('<table>') && bare.includes('<th>Name</th>') && bare.includes('<td>Helium</td>') && bare.includes('<td>$3.00</td>'), bare);
+  const bareThenText = sandbox.renderMarkdown('A | B\n--- | ---\n1 | 2\n\nplain after');
+  check('bare table stops at a blank line and following text renders',
+    bareThenText.includes('<td>1</td>') && bareThenText.includes('<p>plain after</p>'), bareThenText);
+  const notBare = sandbox.renderMarkdown('a | b\n---');
+  check('a pipe line followed by a plain --- rule is not a table', !notBare.includes('<table>') && notBare.includes('<hr>'), notBare);
 }
 
 console.log('— markdown extras: strikethrough + task lists —');
@@ -395,6 +403,14 @@ console.log('— fetched model list normalization —');
   ]);
   check('ids are extracted, deduped and sorted', JSON.stringify(ids) === JSON.stringify(['gpt-a', 'gpt-b', 'gpt-c']), ids.join(','));
   check('empty input gives an empty list', sandbox.normalizeModelIds([]).length === 0 && sandbox.normalizeModelIds(undefined).length === 0);
+}
+
+console.log('— token estimation —');
+{
+  check('ASCII text estimates at ~4 chars per token', sandbox.estimateTokens('a'.repeat(400)) === 100);
+  check('non-ASCII text counts far more than chars/4', sandbox.estimateTokens('õ'.repeat(100)) === 100);
+  check('mixed text lands between the two rates', sandbox.estimateTokens('a'.repeat(200) + 'õ'.repeat(50)) === 100);
+  check('empty text estimates to zero', sandbox.estimateTokens('') === 0);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
