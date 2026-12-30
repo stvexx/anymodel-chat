@@ -1,5 +1,12 @@
 # AnyModel Chat — changelog
 
+## v3.9.5 — 30 December 2026
+
+- Markdown images (`![alt](https://…)`) now render as images in
+  replies instead of a stray "!" followed by a link. Only http(s)
+  sources render; alt text is escaped, so it cannot break out of
+  the attribute. Covered by tests.
+
 ## v3.9.4 — 30 December 2026 (local only, not yet published)
 
 - Backups are complete now: they include the per-provider generation

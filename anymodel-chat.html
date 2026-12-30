@@ -121,6 +121,7 @@ a{color:var(--primary)}
 .msg-actions button{border:0;background:transparent;color:var(--muted);font-size:12.5px;min-height:28px;padding:3px 8px;border-radius:8px;font-weight:600}
 .msg-actions button:hover{background:var(--surface2);color:var(--ink)}
 .msg-body p{margin:0 0 10px}.msg-body p:last-child{margin-bottom:0}
+.msg-body img.md-img{max-width:100%;max-height:420px;border-radius:10px;display:block;margin:8px 0}
 .msg-body h1,.msg-body h2,.msg-body h3,.msg-body h4{margin:14px 0 6px;line-height:1.25}
 .msg-body h1{font-size:20px}.msg-body h2{font-size:18px}.msg-body h3{font-size:16px}
 .msg-body ul,.msg-body ol{margin:6px 0 10px;padding-left:22px}
@@ -347,7 +348,7 @@ a{color:var(--primary)}
       <p><strong>Danger zone.</strong> Delete every chat on this device. Keys and settings are kept. This cannot be undone — export a backup first if unsure.</p>
       <button class="btn-danger" type="button" id="clearChatsBtn">Delete all chats</button>
     </div>
-    <div class="note" style="text-align:center">AnyModel Chat v3.9.4 · keys and chats never leave this device</div>
+    <div class="note" style="text-align:center">AnyModel Chat v3.9.5 · keys and chats never leave this device</div>
     <div class="modal-actions">
       <button class="btn-ghost" type="button" id="cancelSettingsBtn">Cancel</button>
       <button class="btn-primary" type="button" id="saveSettingsBtn">Save</button>
@@ -465,6 +466,7 @@ function renderMarkdown(src){
     s = s.replace(/__([^_]+)__/g,"<strong>$1</strong>");
     s = s.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
     s = s.replace(/(^|[^_])_([^_\n]+)_/g,"$1<em>$2</em>");
+    s = s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g,'<img class="md-img" src="$2" alt="$1" loading="lazy">');
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     return linkify(s);
   }

@@ -297,6 +297,22 @@ console.log('— bare URL linkification —');
   check('closing paren is not swallowed into the URL', paren.includes('>https://example.com/x</a>)'), paren);
 }
 
+console.log('— markdown images —');
+{
+  const img = sandbox.renderMarkdown('look: ![a cat](https://example.com/cat.png) nice');
+  check('image syntax renders an <img>, not a "!" + link',
+    img.includes('<img class="md-img" src="https://example.com/cat.png" alt="a cat" loading="lazy">') && !img.includes('<a '), img);
+  const noAlt = sandbox.renderMarkdown('![](https://example.com/x.png)');
+  check('image with empty alt still renders', noAlt.includes('<img class="md-img" src="https://example.com/x.png" alt=""'), noAlt);
+  const js = sandbox.renderMarkdown('![x](javascript:alert(1))');
+  check('non-http(s) image source stays literal (no <img>)', !js.includes('<img'), js);
+  const evilAlt = sandbox.renderMarkdown('![" onerror="alert(1)](https://example.com/x.png)');
+  check('quotes in alt text cannot break out of the attribute', !evilAlt.includes('onerror="alert'), evilAlt);
+  const linked = sandbox.renderMarkdown('[docs](https://example.com/docs) and ![pic](https://example.com/p.png)');
+  check('a link and an image on one line both render',
+    linked.includes('<a href="https://example.com/docs"') && linked.includes('<img class="md-img" src="https://example.com/p.png"'), linked);
+}
+
 console.log('— role coalescing with mixed content —');
 {
   const mixed = sandbox.coalesceRoles([
